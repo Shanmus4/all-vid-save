@@ -154,6 +154,19 @@ class PlaylistAndFormatTests(unittest.TestCase):
         h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
         self.assertEqual((h["sizes"]["video"], h["sizes"]["mkv"], h["estMkv"]), (1100, 550, True))
 
+    def test_converted_mkv_is_flagged_and_download_size_is_kept(self):
+        fmts = [{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000}, {"vcodec": "none", "acodec": "mp4a", "filesize": 100}]
+        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
+        self.assertTrue(h["convMkv"])
+        self.assertEqual(h["dl"]["mkv"], 1100)  # the progress line counts what comes down, not the converted size
+        fmts[0]["vcodec"] = "vp09.00"
+        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
+        self.assertFalse(h["convMkv"])
+
+    def test_guessed_total_is_marked(self):
+        self.assertTrue(y.parse_progress("AVSP|10|NA|500|NA|NA")["est"])
+        self.assertNotIn("est", y.parse_progress("AVSP|1000|4000|NA|250.5|12"))
+
     def test_empty_playlist_page_is_not_a_playlist(self):
         self.assertEqual(y.summarize_info({"_type": "playlist", "title": "recommended", "entries": []}), {"error": "unsupported"})
 

@@ -13,7 +13,7 @@ export function itemsFrom(list) {
 
 export function newJob({ id, title, site, mode, height, url, referer, thumb, playlist = false, items = null, now = Date.now() }) {
   return { id, title, site, mode, height: height ?? null, url, referer: referer || null, thumb: thumb || null,
-    playlist: !!playlist, items: playlist ? itemsFrom(items) : null, expected: null, index: null, count: items?.length || null, item: null, finished: [],
+    playlist: !!playlist, items: playlist ? itemsFrom(items) : null, expected: null, expectedDl: null, expectedDlEst: true, convert: false, totalEst: false, base: 0, cur: 0, curTotal: null, index: null, count: items?.length || null, item: null, finished: [],
     state: "queued", done: 0, total: null, speed: null, eta: null, path: null, name: null, size: null,
     error: null, createdAt: now };
 }
@@ -34,7 +34,7 @@ export function applyMessage(job, msg) {
       job.state = "paused"; job.speed = null; job.eta = null;
       return true;
     case "resumed":
-      job.state = "running";
+      job.state = "running"; job.fresh = true; // the next number may start lower: that is the same file picking up, not a new one
       return true;
     case "item": {
       const it = job.items?.find((x) => x.i === msg.index);
@@ -42,7 +42,7 @@ export function applyMessage(job, msg) {
       it.state = String(msg.state);
       if (msg.state === "done" && Number.isFinite(msg.size)) it.size = msg.size;
       it.message = msg.state === "error" ? String(msg.message || "Could not save this one.").slice(0, 160) : null;
-      if (msg.state === "running") { job.index = it.i; job.item = it.t; job.done = 0; job.total = null; }
+      if (msg.state === "running") { job.index = it.i; job.item = it.t; job.done = 0; job.total = null; job.base = 0; job.cur = 0; job.curTotal = null; job.totalEst = false; }
       if (msg.state === "queued") { it.size = null; }
       return true;
     }
@@ -56,13 +56,12 @@ export function applyMessage(job, msg) {
         if (job.playlist && Number.isFinite(msg.index) && Number.isFinite(msg.count)) {
           if (!job.items && msg.index !== job.index) { // a new item starts: the one before it is finished, and this one gets its own bar
             if (job.index && job.item) rememberFinished(job, job.index, job.item);
-            job.done = 0; job.total = null;
+            job.done = 0; job.total = null; job.base = 0; job.cur = 0; job.curTotal = null;
           }
           job.index = msg.index; job.count = msg.count;
           if (msg.item) job.item = String(msg.item).slice(0, 120);
         }
-        if (Number.isFinite(msg.done)) job.done = Math.max(job.done || 0, msg.done);
-        job.total = Number.isFinite(msg.total) && msg.total > 0 ? msg.total : job.total;
+        trackSize(job, msg);
         job.speed = Number.isFinite(msg.speed) ? msg.speed : null;
         job.eta = Number.isFinite(msg.eta) ? msg.eta : null;
       }
@@ -85,6 +84,23 @@ export function applyMessage(job, msg) {
     default:
       return false;
   }
+}
+
+/** The numbers under the bar must not jump. A video is often two downloads (picture, then sound), and a site's
+ *  total is often only a guess that changes every second. So: count the streams together, keep the first guess of
+ *  a stream until it proves too small, and prefer the whole size the card showed before saving. */
+function trackSize(job, msg) {
+  const cur = Number.isFinite(msg.done) ? msg.done : job.cur || 0;
+  if (job.fresh) job.fresh = false;
+  else if (cur < (job.cur || 0) * 0.5) job.base = (job.base || 0) + (job.curTotal || job.cur || 0); // a new stream started
+  job.cur = cur;
+  job.done = Math.max(job.done || 0, (job.base || 0) + cur);
+  if (Number.isFinite(msg.total) && msg.total > 0) {
+    const keep = msg.est && job.curTotal && job.curTotal >= cur;
+    if (!keep) job.curTotal = msg.total;
+  }
+  if (job.expectedDl && !job.playlist) { job.total = Math.max(job.expectedDl, job.done); job.totalEst = job.expectedDlEst !== false; }
+  else if (job.curTotal) { job.total = Math.max((job.base || 0) + job.curTotal, job.done); job.totalEst = !!msg.est || job.totalEst; }
 }
 
 export const MAX_FINISHED_NAMES = 200;

@@ -76,6 +76,8 @@ def parse_progress(line):
     if m:
         done, total, est, speed, eta, index, count = (_num(g) if g else None for g in m.groups()[:7])
         out = {"phase": "download", "done": done, "total": total or est, "speed": speed, "eta": eta}
+        if not total and est:
+            out["est"] = True  # the site gave only a guess, and a guess keeps moving: the popup must not chase it
         if index and count and count > 1:
             out["index"], out["count"] = int(index), int(count)
             name = (m.group(8) or "").strip()
@@ -226,9 +228,12 @@ def summarize_info(info):
         mp4, e1 = _size_of(_best(by_height[h], _MP4_CODECS), audio_size, duration)
         pick = _best(by_height[h], _MKV_CODECS)
         mkv, e2 = _size_of(pick, audio_size, duration)
+        dl_est = e2
+        dl_mkv = mkv  # what is downloaded before any conversion: this is the number the progress line counts towards
         if mkv and _is_plain_h264(pick):  # MKV will be converted to HEVC: roughly half the size
             mkv, e2 = int(mkv * SHRINK_GUESS), True
-        heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "est": bool(mp4 and e1), "estMkv": bool(mkv and e2)})
+        heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "dl": {"video": mp4, "mkv": dl_mkv}, "dlEst": {"video": bool(mp4 and e1), "mkv": bool(dl_mkv and dl_est)}, "est": bool(mp4 and e1), "estMkv": bool(mkv and e2),
+                        "convMkv": bool(mkv and _is_plain_h264(pick))})
     # a rough size for sound only: the best sound stream as it is, or about 245 kbit/s for MP3 (quality 0)
     audio_sizes = {"m4a": audio_size or None, "mp3": int(duration * 245000 / 8) if duration else None}
     return {

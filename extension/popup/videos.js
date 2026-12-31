@@ -20,7 +20,7 @@ const probes = createQueue(2, ({ card, cb, dead }) => dead()
 // What decides whether a card needs redrawing. A grabbed still changes every scan, so it counts once.
 const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.twinOf, c.poster && c.poster.startsWith("data:") ? "still" : c.poster, c.embed, c.drm].join("|");
 
-const SAVING_LABEL = { queued: "Waiting", running: "Saving", converting: "Shrinking", paused: "Paused" };
+const SAVING_LABEL = { queued: "Waiting", running: "Saving", converting: "Converting", paused: "Paused" };
 
 // Size of what will be saved, for the chosen format and quality. A leading "~" marks a guess from bitrate and length.
 function sizeFor({ card, info, mode, height }) {
@@ -29,7 +29,8 @@ function sizeFor({ card, info, mode, height }) {
   if (video) {
     const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
     const n = q?.sizes?.[mode] ?? q?.size ?? card.size;
-    return n ? ((mode === "mkv" ? q?.estMkv : q?.est) ? "~" : "") + formatBytes(n) : "";
+    const conv = mode === "mkv" && q?.convMkv ? " · converted" : ""; // not an MKV from the site: made from its MP4-style video
+    return n ? ((mode === "mkv" ? q?.estMkv : q?.est) ? "~" : "") + formatBytes(n) + conv : "";
   }
   const n = info?.audio_sizes?.[mode];
   return n ? (mode === "mp3" ? "~" : "") + formatBytes(n) : "";

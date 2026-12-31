@@ -12,7 +12,8 @@ const LABEL = { queued: "Waiting", running: "Downloading", converting: "Converti
 function modeText(j) {
   const kind = j.mode === "video" ? "MP4" : j.mode.toUpperCase();
   const isVideo = j.mode === "video" || j.mode === "mkv";
-  return isVideo ? [kind, j.height ? j.height + "p" : ""].filter(Boolean).join(" ") : kind;
+  const label = isVideo ? [kind, j.height ? j.height + "p" : ""].filter(Boolean).join(" ") : kind;
+  return j.convert && j.state !== "done" ? label + " (converted)" : label; // the site has no MKV of its own: it is converted after the download
 }
 
 const videos = (n) => `${n} video${n === 1 ? "" : "s"}`;
@@ -35,11 +36,11 @@ function figures(j) {
     const right = sum ? (guess && guess > sum ? `${formatBytes(sum)} of ~${formatBytes(guess)}` : formatBytes(sum)) : "";
     return [`${saved} of ${j.count} saved`, right];
   }
-  if (j.state === "paused") return [j.total ? `${formatBytes(j.done)} of ${formatBytes(j.total)}` : "Paused", ""];
+  if (j.state === "paused") return [j.total ? `${formatBytes(j.done)} of ${j.totalEst ? "~" : ""}${formatBytes(j.total)}` : "Paused", ""];
   if (j.state === "running" || j.state === "converting") {
     const total = j.total || j.expected;
-    const left = total ? `${formatBytes(j.done)} of ${j.total ? "" : "~"}${formatBytes(total)}` : j.done ? formatBytes(j.done) : "";
-    return [j.state === "converting" ? (j.mode === "mkv" ? "Making the file smaller" : "Finishing the file") : left, j.state === "running" ? [formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") : ""];
+    const left = total ? `${formatBytes(j.done)} of ${j.total && !j.totalEst ? "" : "~"}${formatBytes(total)}` : j.done ? formatBytes(j.done) : "";
+    return [j.state === "converting" ? (j.convert ? "Converting to MKV" : "Finishing the file") : left, j.state === "running" ? [formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") : ""];
   }
   if (j.state === "queued") return [j.expected ? `About ${formatBytes(j.expected)}` : "", ""];
   return ["", ""];
@@ -172,10 +173,8 @@ export function jobCard(j, refresh) {
       actions.append(
         button("Continue", { ico: "play", cls: "btn small", onclick: () => act("resume") }),
         button("Cancel", { ico: "x", cls: "btn small ghost", onclick: () => act("cancel") }));
-    } else {
-      actions.append(
-        button("Pause", { ico: "pause", cls: "btn small ghost", onclick: () => act("pause") }),
-        button("Cancel", { ico: "x", cls: "btn small ghost", onclick: () => act("cancel") }));
+    } else { // Cancel is not here on purpose: it only appears after Pause, so a stray tap cannot throw a download away
+      actions.append(button("Pause", { ico: "pause", cls: "btn small ghost", onclick: () => act("pause") }));
     }
   }
   draw(j);

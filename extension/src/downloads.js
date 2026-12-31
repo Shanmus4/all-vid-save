@@ -74,6 +74,10 @@ export async function download({ item, mode, height, info, playlist, items }) {
     height: h, url: item.url, referer: isHttp(item.referer) ? item.referer : null, thumb: isHttp(item.poster) ? item.poster : null, playlist, items: playlist ? (items || info?.items) : null });
   const q = info?.heights?.find((x) => x.h === h) || info?.heights?.[0];
   job.expected = (VIDEO_MODES.includes(mode) ? q?.sizes?.[mode] ?? q?.size : info?.audio_sizes?.[mode]) || null; // for the card while nothing has downloaded yet
+  job.expectedDl = (!playlist && VIDEO_MODES.includes(mode) ? q?.dl?.[mode] : null) || null; // what is downloaded, before any conversion
+  job.expectedDlEst = !!q?.dlEst?.[mode];
+  job.convert = mode === "mkv" && !!q?.convMkv;
+  if (job.convert && job.expectedDl) job.expected = job.expectedDl; // while it downloads the card counts what is really coming down // the site has no MKV of its own: it is saved as MP4-style video and then converted
   jobs.unshift(job);
   launch(job, settings);
   await flush();

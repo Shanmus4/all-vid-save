@@ -2,6 +2,12 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.3.2
+
+- The "of" figure under a download bar no longer changes while it runs. A video comes down as picture then sound, and a site's total is often a guess that moves; the popup now adds the streams together and keeps one total.
+- Cancel shows only after Pause, so a stray tap cannot throw a download away.
+- When a video has no MKV of its own, the card says "converted" next to its size, the Downloads card says "(converted)", and the step after the download reads "Converting to MKV".
+
 ## 0.3.1
 
 - MKV now makes the file smaller. A video the site only offers as H.264 is converted to HEVC when saved as MKV (about half the size at the same look), using the Mac's own video chip first. Videos already in VP9, AV1 or HEVC are kept as they are. If the result is not smaller, the original file stays.

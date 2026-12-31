@@ -150,3 +150,23 @@ test("a paused job counts as unfinished and is stopped by a browser restart", ()
   assert.ok(j.markInterrupted([job]));
   assert.equal(job.state, "error");
 });
+
+test("the total under the bar does not jump: two streams add up, a moving guess is not chased", () => {
+  const job = j.newJob({ id: "a", title: "t", mode: "mkv", height: 720, url: "https://x/y" });
+  job.expectedDl = 100; job.expectedDlEst = true;
+  const feed = (done, total, est) => j.applyMessage(job, { type: "progress", phase: "download", done, total, est });
+  const seen = new Set();
+  for (const [d, t] of [[10, 70], [40, 75], [70, 62], [5, 30], [20, 31], [30, 29]]) { feed(d, t, true); seen.add(job.total); }
+  assert.deepEqual([...seen], [100]);
+  assert.ok(job.done >= 70, "the second stream adds to the first");
+});
+
+test("without a card figure, a guessed total is kept until it proves too small", () => {
+  const job = j.newJob({ id: "b", title: "t", mode: "video", height: 720, url: "https://x/y" });
+  j.applyMessage(job, { type: "progress", phase: "download", done: 10, total: 100, est: true });
+  j.applyMessage(job, { type: "progress", phase: "download", done: 20, total: 90, est: true });
+  assert.equal(job.total, 100);
+  j.applyMessage(job, { type: "progress", phase: "download", done: 120, total: 90, est: true });
+  assert.ok(job.total >= 120);
+  assert.equal(job.totalEst, true);
+});
