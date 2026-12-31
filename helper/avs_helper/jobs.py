@@ -2,7 +2,6 @@
 import json
 import os
 import shutil
-import signal
 import subprocess
 import tempfile
 import threading
@@ -10,7 +9,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import tools, validate, ytdlp
+from . import osdep, tools, validate, ytdlp
 
 MAX_PARALLEL = 3
 MIN_FREE_BYTES = 300 * 1000 * 1000
@@ -59,7 +58,7 @@ class Jobs:
                                "message": "yt-dlp was not found on this Mac."})
         try:
             out = subprocess.run(ytdlp.probe_cmd(exe, url, referer, cookies), capture_output=True,
-                                 timeout=PROBE_TIMEOUT, env=tools.tool_env(), stdin=subprocess.DEVNULL)
+                                 timeout=PROBE_TIMEOUT, env=tools.tool_env(), stdin=subprocess.DEVNULL, **osdep.hidden_options())
         except subprocess.TimeoutExpired:
             return self._send({"id": req_id, "type": "error", "code": "network",
                                "message": "The site took too long to answer."})
@@ -260,7 +259,7 @@ class Jobs:
     def _streams(self, ffprobe, path):
         try:
             probe = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0", str(path)],
-                                   capture_output=True, timeout=30, env=tools.tool_env(), stdin=subprocess.DEVNULL)
+                                   capture_output=True, timeout=30, env=tools.tool_env(), stdin=subprocess.DEVNULL, **osdep.hidden_options())
         except (subprocess.TimeoutExpired, OSError):
             return {}
         out = {}
@@ -349,7 +348,7 @@ class Jobs:
 
     def _spawn(self, job_id, unit, cmd, on_progress):
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                                env=tools.tool_env(), start_new_session=True)
+                                env=tools.tool_env(), **osdep.spawn_options())
         with unit.lock:
             unit.proc = proc
             early = unit.want is not None
@@ -457,17 +456,12 @@ class Jobs:
     @staticmethod
     def _stop(proc):
         """Ask the process group to stop; kill it for good if it ignores that."""
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError):
+        if not osdep.stop_group(proc, hard=False):
             return
 
         def hard_kill():
             if proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
+                osdep.stop_group(proc, hard=True)
         t = threading.Timer(KILL_AFTER, hard_kill)
         t.daemon = True
         t.start()

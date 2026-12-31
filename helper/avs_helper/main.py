@@ -1,9 +1,7 @@
 """Entry point: read requests from Chrome, run them, write replies. Talks only through stdin/stdout."""
-import subprocess
-import sys
 import threading
 
-from . import VERSION, framing, preview, tools, validate, ytdlp
+from . import VERSION, framing, osdep, preview, tools, validate, ytdlp
 from .jobs import Jobs
 
 
@@ -80,8 +78,7 @@ def handle(msg, send, jobs):
             if not path:
                 return send({"id": req_id, "type": "error", "code": "gone",
                              "message": "That file is not in your Downloads folder any more."})
-            cmd = ["/usr/bin/open"] + (["-R"] if kind == "reveal" else []) + ["--", str(path)]
-            subprocess.run(cmd, timeout=20, stdin=subprocess.DEVNULL)
+            osdep.open_path(path, kind == "reveal")
             send({"id": req_id, "type": "ok"})
         else:
             _bad(send, req_id, "unknown request")
@@ -115,7 +112,7 @@ def serve(stdin, stdout):
 
 
 def main():
-    serve(sys.stdin.buffer, sys.stdout.buffer)
+    serve(*osdep.binary_stdio())
 
 
 if __name__ == "__main__":

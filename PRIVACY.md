@@ -15,7 +15,7 @@ This stays on your computer. It is held in memory while you browse and is droppe
 
 ## What leaves your computer
 - Nothing is sent to the developer or to any analytics, advertising or tracking service.
-- When you press Save, the helper program on your Mac asks the website that hosts the video for that video, the same way your browser would. The site sees an ordinary request from your computer.
+- When you press Save, the helper program on your computer asks the website that hosts the video for that video, the same way your browser would. The site sees an ordinary request from your computer.
 - Sites may be asked for a short preview picture when you hover a card.
 
 ## What is not collected or sold
@@ -29,10 +29,10 @@ No personal information, no account details, no cookies, no browsing history is 
 | webNavigation | To start a fresh list when you open a new page. |
 | scripting | To read the open page's video tags and details when you open the window. |
 | storage | To keep your settings and your recent downloads list. |
-| nativeMessaging | To talk to the helper program on your Mac that does the saving. |
+| nativeMessaging | To talk to the helper program on your computer that does the saving. |
 
 ## The helper program
-The helper is a small program you install on your own Mac. It runs `yt-dlp` and `ffmpeg`, refuses addresses on your local network, and writes only inside your Downloads folder.
+The helper is a small program you install on your own computer. It runs `yt-dlp` and `ffmpeg`, refuses addresses on your local network, and writes only inside your Downloads folder.
 
 ## Children
 The extension is not aimed at children and collects nothing from anyone.

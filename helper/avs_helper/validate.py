@@ -12,6 +12,8 @@ MODES = ("video", "mkv", "mp3", "m4a")
 MAX_URL = 4096
 _BAD_CHARS = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]')
 _BLOCKED_HOSTS = ("localhost",)
+# Windows refuses these as file names (with or without an extension), and a name may not end in a dot or space.
+_WINDOWS_RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)", re.I)
 # Only these file types may be opened from the extension. A page must never be able to
 # make the helper launch a script or an app that landed in Downloads.
 MEDIA_SUFFIXES = frozenset(".mp4 .m4v .mov .webm .mkv .mp3 .m4a .aac .ogg .opus .wav .flac .ts .flv .avi".split())
@@ -96,14 +98,16 @@ def validate_optional_url(url):
 
 
 def clean_name(text, fallback, max_bytes=150):
-    """Make text safe as ONE file or folder name on macOS."""
+    """Make text safe as ONE file or folder name on macOS and Windows."""
     text = unicodedata.normalize("NFC", text if isinstance(text, str) else "")
     text = _BAD_CHARS.sub(" ", text)
     text = re.sub(r"\s+", " ", text).strip().lstrip(". ")
+    if _WINDOWS_RESERVED.match(text):
+        text = "_" + text
     raw = text.encode("utf-8")
     if len(raw) > max_bytes:
         text = raw[:max_bytes].decode("utf-8", "ignore").rstrip()
-    return text or fallback
+    return text.rstrip(". ") or fallback
 
 
 def clean_folder(name):

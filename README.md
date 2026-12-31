@@ -1,33 +1,43 @@
 # All Vid Save
 
-A Chrome extension that finds the public videos on the page you are viewing and saves them to your Downloads folder, as MP4, MKV, MP3 or M4A. You pick the quality and the format. It runs on a Mac.
+A Chrome extension that finds the public videos on the page you are viewing and saves them to your Downloads folder, as MP4, MKV, MP3 or M4A. You pick the quality and the format. It runs on a Mac or a Windows PC.
 
 ![The list of videos found on a page](docs/images/this-page.png)
 ![Downloads, with progress, pause and play](docs/images/downloads.png)
 
 *Both pictures use invented sample videos.*
 
-## Before you start
-You need all of these on your Mac:
-- Google Chrome (version 116 or newer).
-- Two free programs that do the saving: **yt-dlp** and **ffmpeg**. If you use Homebrew, this installs both: `brew install yt-dlp ffmpeg`.
-- The small **helper** that comes with this project. Chrome cannot save files to your Mac by itself, so the extension asks the helper to do it. The helper only ever writes inside your Downloads folder.
+## Install (Mac or Windows, about 3 minutes)
+No Terminal, no Homebrew, no Python install, no administrator password. One download, one double click.
 
-Windows and Linux are not supported yet.
+1. Go to the [Releases page](https://github.com/Shanmus4/all-vid-save/releases/latest) and download the zip for your computer:
+   - **Mac:** `all-vid-save-macos-<version>.zip`
+   - **Windows 10 or 11:** `all-vid-save-windows-<version>.zip`
+2. Unzip it, and keep the folder somewhere you will not delete.
+3. Double click the installer inside:
+   - **Mac:** `Install on Mac.command`. If the Mac says it cannot be opened, right click the file, choose **Open**, then **Open** again.
+   - **Windows:** `Install on Windows.bat`, then type `1`. If Windows shows a blue "protected your PC" box, press **More info**, then **Run anyway**.
+4. Wait for **Done**. The installer downloads the video tools (yt-dlp, ffmpeg, deno) from their official sites, checks them against their published checksums and puts them in your own user folder. On Windows it also puts a private copy of Python there. Nothing is installed system wide.
+5. In Chrome, open `chrome://extensions`, switch on **Developer mode** (top right), press **Load unpacked** and pick the `extension` folder the installer shows you.
+6. Pin All Vid Save (the puzzle piece in Chrome's toolbar, then the pin).
 
-## Install
-1. **Get the extension.**
-   - From the Chrome Web Store: search for "All Vid Save" and press Add to Chrome. (Link goes here when it is live.)
-   - Or from this page, for the newest version: press the green **Code** button, choose **Download ZIP**, unzip it, open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and pick the `extension` folder.
-2. **Install the helper.** Open the Terminal app, then run the command below. It copies the helper to `~/Library/Application Support/AllVidSave/helper/` and tells Chrome where it is. It changes nothing else.
-   ```bash
-   cd "<the folder you unzipped>" && bash helper/install_helper.sh
-   ```
-   You should see two lines starting with `Wrote:` and `Undo:`.
-3. **Restart the extension.** On `chrome://extensions`, press the reload arrow on All Vid Save.
-4. **Pin it** (the puzzle piece in Chrome's toolbar, then the pin) so the icon is always there.
+What the installer changes, and nothing else:
 
-If you used the Chrome Web Store, the helper is in the zip named `all-vid-save-helper` on the [Releases](https://github.com/Shanmus4/all-vid-save/releases) page.
+| | Mac | Windows |
+|---|---|---|
+| Tools, helper, extension copy | `~/Library/Application Support/AllVidSave/` | `%LOCALAPPDATA%\AllVidSave\` |
+| Tells Chrome where the helper is | one file in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` | one registry entry under `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\` |
+| Your videos | `Downloads/AllVidSave/` | `Downloads\AllVidSave\` |
+
+**Update:** download the newer zip and run its installer again. **Remove:** run the same installer with `--remove` on the Mac (`bash install/install_mac.sh --remove`), or run `Install on Windows.bat` and type `2`. Your saved videos stay.
+
+**Honest status:** the Mac installer is tested. The Windows installer and helper are written to the same design and their logic is unit tested, but they have not been run on a real Windows PC yet. If something fails there, please [open an issue](https://github.com/Shanmus4/all-vid-save/issues) with the text the installer printed.
+
+### Other ways to install
+- **Chrome Web Store:** not published yet. A store copy leaves YouTube out, as the store requires, and still needs the helper from the Releases page.
+- **From source (developers):** press **Code**, then **Download ZIP**, load the `extension` folder as above, and on a Mac run `cd "<the folder you unzipped>" && bash helper/install_helper.sh`. This path expects yt-dlp and ffmpeg to be installed already, for example with `brew install yt-dlp ffmpeg`.
+
+Requirements: Google Chrome 116 or newer. Linux is not supported yet.
 
 ## How to use it
 1. Open a page that has a video and press play, so the page loads it.
@@ -55,19 +65,21 @@ Handy things:
 More detail on what works and what does not: [docs/work/T12-cases.md](docs/work/T12-cases.md).
 
 ## If something goes wrong
-- **"Helper program not found":** run the helper install command again, then reload the extension and reopen the popup.
+- **"Helper program not found":** run the installer again, then reload the extension on `chrome://extensions` and reopen the popup. On Windows, make sure the unzipped folder was not deleted and that Chrome (not another Chromium browser) is the one you use.
 - **"Helper is slow to start":** wait a few seconds and open the popup again.
 - **No videos found:** press play on the video, then press Reload in the popup.
 - **A site refuses ("403"):** reload the page, play the video once, and try again.
-- **After updating the project:** run the helper install command again so Chrome uses the new helper.
-- **To remove the helper:** `cd "<the folder you unzipped>" && bash helper/install_helper.sh --remove`
+- **After updating:** download the newer zip and run its installer again so Chrome uses the new helper.
+- **Windows installer stops with a download error:** check your internet or company firewall (it needs github.com and python.org), then run it again. It is safe to repeat.
+- **To remove everything:** see **Update** and **Remove** above.
 
 ## Your privacy
 Nothing is sent to any server of ours. There is none. The extension reads the addresses of video that a page loads, only to list them in its window, and only while you look at it. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ## For developers
 - Run the tests: `node --test tests/*.test.mjs` and `cd helper && PYTHONPATH=. /usr/bin/python3 -B -m unittest discover -s tests -t .`
-- Pack the Chrome Web Store zip: `node tools/build-store.mjs` (output goes to `dist/`). How to publish it: [store/PUBLISH.md](store/PUBLISH.md).
+- Pack the release zips for GitHub: `node tools/build-release.mjs` (the Mac and Windows downloads, output in `dist/`). Pack the Chrome Web Store zip: `node tools/build-store.mjs`. How to publish it: [store/PUBLISH.md](store/PUBLISH.md).
+- Mac and Windows differences in the helper live in one file, `helper/avs_helper/osdep.py`.
 - How it works: the extension finds videos (video tags, network responses, page metadata, known player frames) and shows them. Saving is done by the helper, which runs `yt-dlp` and `ffmpeg`. Chrome starts the helper through native messaging, a built in and safe way for an extension to talk to a program on your computer.
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Changes: [CHANGELOG.md](CHANGELOG.md). Third party programs: [THIRD_PARTY.md](THIRD_PARTY.md).
 

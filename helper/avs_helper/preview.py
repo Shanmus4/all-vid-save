@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import tools, validate, ytdlp
+from . import osdep, tools, validate, ytdlp
 
 CLIP_SECONDS = 10
 MAX_CLIP_BYTES = 480 * 1000   # base64 adds a third, and the whole reply must stay under 1 MB
@@ -60,7 +60,7 @@ def make_clip(url, referer):
     try:
         try:
             found = subprocess.run(find_cmd(exe, url, referer), capture_output=True, timeout=FIND_TIMEOUT,
-                                   env=tools.tool_env(), stdin=subprocess.DEVNULL)
+                                   env=tools.tool_env(), stdin=subprocess.DEVNULL, **osdep.hidden_options())
         except subprocess.TimeoutExpired:
             return None, ("network", "The site took too long to answer.")
         if found.returncode != 0:
@@ -72,7 +72,7 @@ def make_clip(url, referer):
         out_file = tmp / "clip.mp4"
         try:
             cut = subprocess.run(cut_cmd(ffmpeg, source, out_file, referer), capture_output=True, timeout=CUT_TIMEOUT,
-                                 env=tools.tool_env(), stdin=subprocess.DEVNULL)
+                                 env=tools.tool_env(), stdin=subprocess.DEVNULL, **osdep.hidden_options())
         except subprocess.TimeoutExpired:
             return None, ("network", "The preview took too long.")
         if cut.returncode != 0 or not out_file.is_file() or out_file.stat().st_size < 1000:

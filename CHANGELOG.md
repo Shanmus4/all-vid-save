@@ -2,6 +2,14 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.6.0
+
+- New: one download per system. The Releases page now has `all-vid-save-macos-<version>.zip` and `all-vid-save-windows-<version>.zip`. Each holds the extension, the helper and an installer you double click. The installer downloads yt-dlp, ffmpeg and deno from their official sites, checks each against its published checksum and keeps everything in your own user folder. No Homebrew, no Terminal, no administrator password. On Windows it also keeps a private copy of Python for the helper. `node tools/build-release.mjs` packs both.
+- The helper now runs on Windows as well. Everything that differs between the two systems is in one file, `helper/avs_helper/osdep.py` (tool folders, starting and stopping downloads, opening files, raw stdin and stdout). File names are also made safe for Windows (reserved names such as CON, no trailing dots).
+- The Mac installer also looks in `~/Library/Application Support/AllVidSave/bin` first, then Homebrew and the system folders, so an existing Homebrew setup keeps working.
+- Not tested on a real Windows PC yet. The Windows logic is covered by unit tests that pretend to be Windows; the PowerShell installer and the double click file have been read but not run.
+- README: install is now "download, unzip, double click".
+
 ## 0.5.0
 
 - New: a Chrome Web Store edition. `node tools/build-store.mjs` packs it. It is the same code with YouTube left out (no cards, no lookups, no saves, and the YouTube sign-in switch is hidden), because the store does not allow YouTube downloads. The GitHub edition is unchanged; `extension/src/edition.js` holds the one switch and the repository always keeps the GitHub value.

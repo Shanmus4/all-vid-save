@@ -28,3 +28,41 @@ test("the store zip has YouTube switched off, no dev key, and the right icon", a
     for (const p of Object.values(m.icons)) assert.ok(read(join(out, p)).length > 0);
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
+
+test("the macOS and Windows release zips each hold the extension, the helper, their own installer and a start note", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, readFileSync: read, existsSync, statSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const version = JSON.parse(read(join(root, "extension/manifest.json"), "utf8")).version;
+  execFileSync("node", [join(root, "tools/build-release.mjs")], { cwd: root, stdio: "pipe" });
+  const want = {
+    macos: ["install/install_mac.sh", "Install on Mac.command", "helper/run_helper.sh", "helper/install_helper.sh"],
+    windows: ["install/install_windows.ps1", "Install on Windows.bat", "helper/run_helper.bat"],
+  };
+  for (const os of Object.keys(want)) {
+    const out = mkdtempSync(join(tmpdir(), "avs-relcheck-"));
+    try {
+      execFileSync("unzip", ["-q", join(root, `dist/all-vid-save-${os}-${version}.zip`), "-d", out]);
+      const top = join(out, `AllVidSave-${os}`);
+      for (const f of ["START HERE.txt", "extension/manifest.json", "helper/avs_helper/main.py", "helper/extension_id.txt", ...want[os]]) {
+        assert.ok(existsSync(join(top, f)), `${os} zip is missing ${f}`);
+      }
+      assert.match(read(join(top, "extension/src/edition.js"), "utf8"), /\{ store: false \}/, "release zips are the GitHub edition");
+      assert.ok(JSON.parse(read(join(top, "extension/manifest.json"), "utf8")).key, "the fixed extension ID key must stay");
+      assert.equal(existsSync(join(top, "helper/avs_helper/__pycache__")), false);
+      if (os === "macos") assert.ok(statSync(join(top, "Install on Mac.command")).mode & 0o100, "the double click file must be executable");
+      if (os === "windows") assert.match(read(join(top, "START HERE.txt"), "utf8"), /\r\n/, "Windows notes use Windows line breaks");
+    } finally { rmSync(out, { recursive: true, force: true }); }
+  }
+});
+
+test("the Windows installer pins the same Python as the launcher expects and only uses the user's own folders", () => {
+  const ps = readFileSync(new URL("../installer/install_windows.ps1", import.meta.url), "utf8");
+  assert.match(ps, /LOCALAPPDATA/);
+  assert.match(ps, /HKCU:/);
+  assert.doesNotMatch(ps, /HKLM|Run[Aa]s|-Verb/i, "no administrator rights");
+  const bat = readFileSync(new URL("../helper/run_helper.bat", import.meta.url), "utf8");
+  assert.match(bat, /\.\.\\python\\python\.exe/);
+});
