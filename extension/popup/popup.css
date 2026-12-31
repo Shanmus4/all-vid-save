@@ -49,6 +49,14 @@ main > section:not([hidden]) { animation: panel-in 0.32s var(--ease); }
 main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s4) var(--s4); scrollbar-width: thin; }
 .stack { display: flex; flex-direction: column; gap: var(--s3); }
 .stack:empty { display: none; }
+.more { margin-top: var(--s3); }
+.more > summary { cursor: pointer; list-style: none; color: var(--muted, #6b6b6b); font-size: 12px; font-weight: 600; padding: var(--s2) var(--s1); border-radius: 8px; transition: color 0.2s var(--ease); }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: "+"; display: inline-block; width: 14px; transition: transform 0.25s var(--ease); }
+.more[open] > summary::before { content: "-"; }
+.more > summary:hover { color: var(--ink, #1a1a1a); }
+.more > summary:focus-visible { outline: 2px solid var(--accent, #ff7a1a); outline-offset: 2px; }
+.more > .stack { margin-top: var(--s2); }
 
 .card { background: var(--card); border-radius: var(--r-card); padding: var(--s3); box-shadow: var(--lift); animation: rise 0.45s var(--ease) calc(var(--n, 0) * 55ms) backwards; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
 .card:hover { transform: translateY(-1px); box-shadow: 0 1px 2px rgb(40 30 20 / 0.05), 0 12px 24px -12px rgb(40 30 20 / 0.24); }

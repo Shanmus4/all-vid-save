@@ -54,3 +54,51 @@ test("empty and null scan results do not crash", () => {
   const cards = buildCards({ netItems: [], scans: [{ frameId: 0, result: null }, { frameId: 1, result: [null] }], pageUrl, pageTitle: "P" });
   assert.deepEqual(cards, []);
 });
+
+// ---- main video versus small side videos ----
+const dom = (src, area, extra = {}) => ({ src, width: 640, height: 360, duration: 60, area, inView: true, playing: false, preview: false, frameUrl: pageUrl, ...extra });
+
+test("a big video is main and small side thumbnails are minor", () => {
+  const cards = buildCards({
+    netItems: [], pageUrl, pageTitle: "P",
+    scans: [{ frameId: 0, result: [
+      dom("https://example.org/side1.mp4", 200 * 112, { title: "Side one" }),
+      dom("https://example.org/main.mp4", 900 * 506, { title: "Main", playing: true }),
+      dom("https://example.org/side2.mp4", 200 * 112, { preview: true, title: "Side two" }),
+    ] }],
+  });
+  assert.equal(cards[0].title, "Main");
+  assert.equal(cards[0].role, "main");
+  assert.deepEqual(cards.slice(1).map((c) => c.role), ["minor", "minor"]);
+});
+
+test("two equally big videos are both main", () => {
+  const cards = buildCards({
+    netItems: [], pageUrl, pageTitle: "P",
+    scans: [{ frameId: 0, result: [dom("https://example.org/a.mp4", 600 * 340), dom("https://example.org/b.mp4", 580 * 330)] }],
+  });
+  assert.deepEqual(cards.map((c) => c.role), ["main", "main"]);
+});
+
+test("one video alone is always main, even when small", () => {
+  const cards = buildCards({ netItems: [], pageUrl, pageTitle: "P", scans: [{ frameId: 0, result: [dom("https://example.org/a.mp4", 120 * 70)] }] });
+  assert.equal(cards[0].role, "main");
+});
+
+test("when the page gives no size, nothing is pushed down", () => {
+  const v = (src) => ({ src, width: 640, height: 360, duration: 30, frameUrl: pageUrl });
+  const cards = buildCards({ netItems: [], pageUrl, pageTitle: "P", scans: [{ frameId: 0, result: [v("https://example.org/a.mp4"), v("https://example.org/b.mp4")] }] });
+  assert.deepEqual(cards.map((c) => c.role), ["main", "main"]);
+});
+
+test("a main blob video makes the page card, a small blob does not", () => {
+  const cards = buildCards({
+    netItems: [], pageUrl, pageTitle: "P",
+    scans: [{ frameId: 0, result: [
+      dom("blob:small", 150 * 84, { blob: true, src: "" }),
+      dom("blob:big", 800 * 450, { blob: true, src: "", playing: true }),
+    ] }],
+  });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].role, "main");
+});

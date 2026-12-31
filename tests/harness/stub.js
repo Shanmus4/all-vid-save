@@ -1,9 +1,11 @@
 // Fake Chrome for looking at the popup in a normal page. Sample data only (public test names).
 const cards = [
-  { id: "c1", url: "https://example.org/media/big_buck_bunny.m3u8", kind: "hls", source: "network", size: null, poster: null, duration: 596, referer: "https://example.org/watch", pageUrl: "https://example.org/watch", title: "Big Buck Bunny" },
+  { id: "c1", url: "https://example.org/media/big_buck_bunny.m3u8", kind: "hls", source: "network", size: null, poster: null, duration: 596, referer: "https://example.org/watch", pageUrl: "https://example.org/watch", title: "Big Buck Bunny", role: "main" },
   { id: "c2", url: "https://example.org/media/clip.mp4", kind: "file", source: "network", size: 18400000, poster: null, duration: 42, referer: "https://example.org/watch", pageUrl: "https://example.org/watch", title: "A very long title for a clip that keeps going on and on so we can see how two lines clamp nicely in the card" },
   { id: "c3", url: "https://example.org/protected", kind: "page", source: "page", size: null, poster: null, duration: null, referer: null, pageUrl: "https://example.org/watch", title: "Protected show" },
   { id: "c4", url: "https://example.org/podcast.mp3", kind: "audio", source: "network", size: 5100000, poster: null, duration: 300, referer: null, pageUrl: "https://example.org/watch", title: "podcast" },
+  { id: "c5", url: "https://example.org/side-a.mp4", kind: "file", source: "dom", size: 2400000, poster: null, duration: 12, referer: null, pageUrl: "https://example.org/watch", title: "Up next: cat jumps", role: "minor" },
+  { id: "c6", url: "https://example.org/side-b.mp4", kind: "file", source: "dom", size: 3100000, poster: null, duration: 15, referer: null, pageUrl: "https://example.org/watch", title: "Up next: dog runs", role: "minor" },
 ];
 const infos = {
   c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 2160, size: 900e6 }, { h: 1080, size: 210e6 }, { h: 720, size: 110e6 }, { h: 480, size: 55e6 }] },

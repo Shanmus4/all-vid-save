@@ -13,7 +13,13 @@ export function scanPage() {
     if (v.currentSrc) srcs.add(v.currentSrc);
     if (v.getAttribute("src")) srcs.add(abs(v.getAttribute("src")));
     for (const s of v.querySelectorAll("source[src]")) srcs.add(abs(s.getAttribute("src")));
+    const r = v.getBoundingClientRect();
     const base = {
+      // on-screen size and play state, used to tell the main video from side thumbnails
+      area: Math.round(Math.max(0, r.width) * Math.max(0, r.height)),
+      inView: r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && r.width > 0 && r.height > 0,
+      playing: !v.paused && !v.ended && v.readyState > 2,
+      preview: v.muted && v.loop && !v.controls,
       poster: v.poster ? abs(v.poster) : "",
       duration: Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null,
       width: v.videoWidth || v.clientWidth || 0,

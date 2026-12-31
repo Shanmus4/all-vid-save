@@ -36,7 +36,7 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 
 ## Known limits (honest list)
 - A hostile site could still redirect yt-dlp to a private address after the helper checked the name (the check is done once, up front). Fine for a personal tool on public videos. Noted in validate.py as a shortcut.
-- Not tested in a real Chrome yet: Chrome starting the helper from the Documents folder (macOS may ask permission), and a full download from a live page. First real run is the owner's check.
+- Not tested in a real Chrome yet since the helper moved to Application Support (2026-12-31): reload the extension and retry. After any helper change, re-run `bash helper/install_helper.sh` to refresh the copy.
 - Sites that rebuild each request with one time tokens may fail when yt-dlp tries again. The extension forwards the page address as referer, which fixes most.
 - DRM (Netflix, Disney, paid streams), logins and paywalls are out of scope on purpose.
 - Chrome's popup closes when it loses focus. Downloads keep running in the background.

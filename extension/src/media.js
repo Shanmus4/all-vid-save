@@ -131,6 +131,25 @@ export function collapse(cards) {
   return out;
 }
 
+// A video smaller than this share of the biggest one on the page is a side thumbnail, not the main video.
+export const MINOR_SHARE = 0.25;
+const MIN_MAIN_AREA = 160 * 90;
+
+/**
+ * Tell the main video from small side videos (suggestions, hover previews, ads).
+ * Takes scan results, returns the same list best first, each with role "main" or "minor".
+ * With one video, or when the page gives no size information, everything stays "main".
+ */
+export function rankVideos(list) {
+  const weight = (v) => (v.area || 0) * (v.playing ? 1.5 : 1) * (v.inView ? 1.2 : 1);
+  const ranked = list.map((v) => ({ ...v, weight: weight(v) })).sort((a, b) => b.weight - a.weight);
+  const top = ranked[0]?.weight || 0;
+  return ranked.map((v, i) => {
+    const small = top > 0 && i > 0 && (v.weight < top * MINOR_SHARE || (v.area || 0) < MIN_MAIN_AREA || (v.preview && !v.playing));
+    return { ...v, role: small ? "minor" : "main" };
+  });
+}
+
 export function formatBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return "";
   const units = ["B", "KB", "MB", "GB"];

@@ -10,6 +10,7 @@ const els = {
   tabVideos: $("tab-videos"), tabDownloads: $("tab-downloads"), count: $("dl-count"),
   panelVideos: $("panel-videos"), panelDownloads: $("panel-downloads"), panelSettings: $("panel-settings"),
   banner: $("banner"), videoList: $("video-list"), videoEmpty: $("video-empty"),
+  minorBox: $("minor-box"), minorSum: $("minor-sum"), minorList: $("minor-list"),
   jobList: $("job-list"), jobEmpty: $("job-empty"), settingsBtn: $("btn-settings"), tabs: $("tabs"),
 };
 els.settingsBtn.append(icon("sliders"));
@@ -52,13 +53,20 @@ async function loadVideos() {
   const ids = new Set(res.cards.map((c) => c.id));
   for (const [id, c] of videoCards) if (!ids.has(id)) { c.el.remove(); videoCards.delete(id); }
   for (const card of res.cards) {
-    const have = videoCards.get(card.id);
-    if (have) { have.update(card); continue; }
-    const made = createCard(card, settings, () => loadJobs());
-    made.el.style.setProperty("--n", Math.min(videoCards.size, 6));
-    videoCards.set(card.id, made);
-    els.videoList.append(made.el);
+    let made = videoCards.get(card.id);
+    if (made) made.update(card);
+    else {
+      made = createCard(card, settings, () => loadJobs());
+      made.el.style.setProperty("--n", Math.min(videoCards.size, 6));
+      videoCards.set(card.id, made);
+    }
+    // The main video(s) sit on top. Small side videos wait in a closed group below.
+    const home = card.role === "minor" ? els.minorList : els.videoList;
+    if (made.el.parentNode !== home) home.append(made.el);
   }
+  const minors = res.cards.filter((c) => c.role === "minor").length;
+  els.minorBox.hidden = !minors;
+  els.minorSum.textContent = `${minors} small video${minors === 1 ? "" : "s"} on this page (side or preview)`;
   els.videoEmpty.replaceChildren();
   if (!res.cards.length) renderEmpty(els.videoEmpty, { supported: res.supported, onRescan: loadVideos });
 }
