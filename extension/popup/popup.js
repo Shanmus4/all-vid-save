@@ -28,6 +28,7 @@ function show(next) {
   els.panelDownloads.hidden = next !== "downloads";
   els.panelSettings.hidden = !isSet;
   els.tabs.hidden = isSet;
+  els.tabs.style.setProperty("--i", next === "downloads" ? "1" : "0");
   els.settingsBtn.setAttribute("aria-pressed", String(isSet));
   for (const [tab, name] of [[els.tabVideos, "videos"], [els.tabDownloads, "downloads"]]) {
     tab.setAttribute("aria-selected", String(next === name));
@@ -54,6 +55,7 @@ async function loadVideos() {
     const have = videoCards.get(card.id);
     if (have) { have.update(card); continue; }
     const made = createCard(card, settings, () => loadJobs());
+    made.el.style.setProperty("--n", Math.min(videoCards.size, 6));
     videoCards.set(card.id, made);
     els.videoList.append(made.el);
   }
@@ -92,7 +94,7 @@ async function loadJobs() {
   for (const j of jobs) {
     let c = jobCards.get(j.id);
     if (c) c.update(j);
-    else { c = jobCard(j, loadJobs); jobCards.set(j.id, c); }
+    else { c = jobCard(j, loadJobs); c.el.style.setProperty("--n", Math.min(jobCards.size, 6)); jobCards.set(j.id, c); }
     if (prev ? prev.nextSibling !== c.el : els.jobList.firstChild !== c.el) els.jobList.insertBefore(c.el, prev ? prev.nextSibling : els.jobList.firstChild);
     prev = c.el;
   }

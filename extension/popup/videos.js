@@ -76,7 +76,7 @@ export function createCard(card, settings, onAdded) {
       else controls.append(qualitySelect());
     }
     controls.append(button(state.busy ? "Adding" : "Save", {
-      ico: "download", disabled: state.busy, onclick: save, title: "Save this video",
+      cls: state.busy ? "btn busy" : "btn", ico: state.busy ? null : "download", disabled: state.busy, onclick: save, title: "Save this video",
     }));
     if (err && !BLOCKING[err.code]) {
       const retry = button("Check again", { cls: "link", onclick: () => { state.err = null; draw(); startProbe(true); } });
