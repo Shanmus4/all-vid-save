@@ -7,9 +7,22 @@ const cards = [
   { id: "c5", url: "https://example.org/side-a.mp4", kind: "file", source: "dom", size: 2400000, poster: null, duration: 12, referer: null, pageUrl: "https://example.org/watch", title: "Up next: cat jumps", role: "minor" },
   { id: "c6", url: "https://example.org/side-b.mp4", kind: "file", source: "dom", size: 3100000, poster: null, duration: 15, referer: null, pageUrl: "https://example.org/watch", title: "Up next: dog runs", role: "minor" },
 ];
+// the Reddit + Vimeo case: one hidden player card plus three streams of the same video
+cards.push(
+  { id: "d1", url: "https://example.org/watch", kind: "page", source: "page", size: null, poster: null, duration: 384, referer: null, pageUrl: "https://example.org/watch", title: "Six minutes of a dude bumping into his cousin", role: "main", twinOf: null },
+  { id: "d2", url: "https://v.example.net/master.m3u8", kind: "hls", source: "network", size: null, poster: null, duration: null, referer: null, pageUrl: "https://example.org/watch", title: "master", role: "main", twinOf: "d1" },
+  { id: "d3", url: "https://v.example.net/manifest.mpd", kind: "dash", source: "network", size: null, poster: null, duration: null, referer: null, pageUrl: "https://example.org/watch", title: "manifest", role: "main", twinOf: "d1" },
+  { id: "d4", url: "https://v.example.net/clip.mp4", kind: "file", source: "network", size: 542, poster: null, duration: null, referer: null, pageUrl: "https://example.org/watch", title: "clip", role: "main", twinOf: "d1" },
+);
+if (new URLSearchParams(location.search).get("s") === "clip") cards.unshift({ id: "k1", url: "http://127.0.0.1:8766/sample.mp4", kind: "file", source: "network", size: 431776, poster: null, duration: 20, referer: null, pageUrl: "https://example.org/watch", title: "Hover me (sample clip)", role: "main", twinOf: null });
 const infos = {
+  d1: { title: "Six minutes of a dude bumping into his cousin", duration: 384, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 720, size: 90e6 }, { h: 480, size: 50e6 }] },
+  d2: { title: "master", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
+  d3: { title: "manifest", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
+  d4: { title: "clip", duration: 384, has_video: true, has_audio: true, heights: [] },
   c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 2160, size: 900e6 }, { h: 1080, size: 210e6 }, { h: 720, size: 110e6 }, { h: 480, size: 55e6 }] },
   c2: { title: "clip", duration: 42, has_video: true, has_audio: true, heights: [] },
+  k1: { title: "Hover me (sample clip)", duration: 20, has_video: true, has_audio: true, heights: [] },
   c4: { title: "podcast", duration: 300, has_video: false, has_audio: true, heights: [] },
 };
 const q = new URLSearchParams(location.search);
@@ -28,6 +41,7 @@ const fail = (code, message) => ({ ok: false, error: { code, message } });
 
 const handlers = {
   cards: async () => scenario === "empty" ? ok({ supported: true, cards: [] }) : scenario === "unsupported" ? ok({ supported: false, cards: [] }) : ok({ supported: true, cards }),
+  preview: async () => fail("failed", "No preview in the test page"),
   probe: async ({ url }) => {
     const c = cards.find((x) => x.url === url);
     await delay(c.id === "c1" ? 700 : 300);

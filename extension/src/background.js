@@ -2,8 +2,8 @@
 import { onHeaders, onCommitted, onHistory, readTab, dropTab, setBadge, updateTab } from "./tabs.js";
 import { buildCards } from "./cards.js";
 import { scanPage } from "./scan.js";
-import { isScannablePage } from "./media.js";
-import { hello, probe } from "./helper.js";
+import { isScannablePage, visibleCardIds } from "./media.js";
+import { hello, probe, preview } from "./helper.js";
 import * as dl from "./downloads.js";
 import { loadSettings, saveSettings } from "./settings.js";
 
@@ -39,7 +39,8 @@ async function tabCards(tabId) {
     // Some frames or pages refuse scripts (store pages, PDFs). The network list still works.
   }
   const cards = buildCards({ netItems: st.items, scans, pageUrl: url, pageTitle: tab.title || "" });
-  await setBadge(tabId, cards.length);
+  const shown = visibleCardIds(cards);
+  await setBadge(tabId, cards.filter((c) => shown.has(c.id)).length);
   return { supported: true, cards, pageUrl: url, pageTitle: tab.title || "" };
 }
 
@@ -73,7 +74,23 @@ async function cachedProbe(url, referer) {
   return p;
 }
 
+// Hover preview clips: a few small clips kept in memory so hovering the same card again is instant.
+// shortcut: lost when the worker sleeps; a clip is about 0.5 MB so 8 of them stay far under any limit.
+const CLIP_MAX = 8;
+const clips = new Map();
+const clipping = new Map();
+async function cachedPreview(url, referer) {
+  if (clips.has(url)) { const v = clips.get(url); clips.delete(url); clips.set(url, v); return v; }
+  if (clipping.has(url)) return clipping.get(url);
+  const p = preview(url, referer)
+    .then((clip) => { clips.set(url, clip); while (clips.size > CLIP_MAX) clips.delete(clips.keys().next().value); return clip; })
+    .finally(() => clipping.delete(url));
+  clipping.set(url, p);
+  return p;
+}
+
 const handlers = {
+  preview: ({ url, referer }) => cachedPreview(url, referer),
   cards: ({ tabId }) => tabCards(tabId),
   probe: ({ url, referer }) => cachedProbe(url, referer),
   download: (m) => dl.download(m),

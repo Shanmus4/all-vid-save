@@ -52,3 +52,17 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 Picture order for a card: the page's own poster, then a still grabbed from the playing video (only if the site allows it and the frame is not black), then a picture matched by video length from a player whose address is hidden, then the page's shared og:image when the page has exactly one video, then the first frame of a plain video file shown by the popup, then the helper's thumbnail, then the film icon.
 - Reddit keeps its player inside a shadow root; the scan now looks inside shadow roots.
 - Limits: cross site video can taint the canvas, so no still can be grabbed; streams cannot be shown as a first frame; a page with several videos and no posters shows the film icon rather than a wrong picture.
+
+## One video, many cards (2026-12-31, T18)
+A player with a hidden address (blob) is saved from the page address; the same video also shows up as sniffed streams (HLS, DASH, file). The popup shows one card per video.
+- Rule: when there is exactly one hidden main player, streams no page video accounts for are tagged as its twins. Cards are the same video when their lengths agree within 1.5 s. Audio never merges with video.
+- If the page card fails to read (login needed, for example), a working twin stream takes its place. Twins that settle on a different length are shown separately.
+- Limit: a page with two hidden main players does not collapse (cannot tell which stream belongs to which).
+
+## Hover preview (2026-12-31, T19)
+Rest the pointer 200 ms on a thumbnail and 5 seconds play, silent, looped, inside the popup.
+- Plain video files play straight from the site (long files start 15 percent in).
+- Streams and players: the helper cuts a small clip with yt-dlp and ffmpeg (480 px wide at most, under 1 MB, about 3 s to make). One clip at a time; if busy, the next hover tries again. Eight clips are kept in memory.
+- If the helper cannot make a clip, that card keeps its still picture. No error is shown.
+- Needs the helper copy refreshed: re-run `bash helper/install_helper.sh` after updating.
+- Off when the system asks for reduced motion.

@@ -1,10 +1,9 @@
-import { h, button, emptyState, send, toast } from "./dom.js";
+import { h, button, emptyState, icon, send, toast } from "./dom.js";
 import { createCard, renderEmpty } from "./videos.js";
 import { jobCard, jobsEmpty, clearButton } from "./jobs.js";
 import { renderSettings } from "./settings-panel.js";
-import { icon } from "./dom.js";
 import { FINISHED } from "../src/jobs-model.js";
-import { numerals } from "./numerals.js";
+import { visibleCardIds } from "../src/media.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -12,31 +11,43 @@ const els = {
   panelVideos: $("panel-videos"), panelDownloads: $("panel-downloads"), panelSettings: $("panel-settings"),
   banner: $("banner"), videoList: $("video-list"), videoEmpty: $("video-empty"),
   minorBox: $("minor-box"), minorSum: $("minor-sum"), minorList: $("minor-list"),
-  hero: $("hero"), heroLabel: $("hero-label"), heroNum: $("hero-num"),
+  head: $("head"), headTitle: $("head-title"), headSub: $("head-sub"),
   jobList: $("job-list"), jobEmpty: $("job-empty"), settingsBtn: $("btn-settings"), tabs: $("tabs"),
 };
 els.settingsBtn.append(icon("sliders"));
-
-// The big number in the header: videos found on this page, or downloads running.
-const hero = { videos: 0, running: 0, shown: null };
-function paintHero() {
-  const downloads = view === "downloads";
-  const n = downloads ? hero.running : hero.videos;
-  const label = downloads ? (n === 1 ? "download\nrunning" : "downloads\nrunning") : (n === 1 ? "video on\nthis page" : "videos on\nthis page");
-  els.hero.dataset.view = view;
-  els.heroLabel.textContent = label.replace("\n", " ");
-  const key = view + ":" + n;
-  if (hero.shown === key) return;
-  hero.shown = key;
-  els.heroNum.replaceChildren(numerals(n));
-}
 
 let settings;
 let tabId = null;
 let view = "videos"; // videos | downloads | settings
 const videoCards = new Map();
 const jobCards = new Map();
+let lastCards = [];
+let lastSupported = true;
+const counts = { videos: 0, minors: 0, running: 0, jobs: 0 };
 let pollTimer = null;
+
+// A new card slides in once. The class is removed afterwards so moving the card never replays it.
+function enter(el, n) {
+  el.style.setProperty("--n", String(Math.min(n, 6)));
+  el.classList.add("enter");
+  el.addEventListener("animationend", () => el.classList.remove("enter"), { once: true });
+}
+
+// The big line under the tabs says the one thing that matters on this view.
+function paintHead() {
+  els.head.hidden = view === "settings";
+  let title, sub;
+  if (view === "downloads") {
+    title = counts.running ? `${counts.running} saving` : counts.jobs ? "All saved" : "Nothing saved yet";
+    sub = "Files go to your Downloads folder";
+  } else {
+    const n = counts.videos;
+    title = n ? `${n} video${n === 1 ? "" : "s"}` : "No videos yet";
+    sub = n ? (counts.minors ? `on this page, and ${counts.minors} small` : "found on this page") : "Press play, then check again";
+  }
+  els.headTitle.textContent = title;
+  els.headSub.textContent = sub;
+}
 
 function show(next) {
   view = next;
@@ -45,18 +56,42 @@ function show(next) {
   els.panelDownloads.hidden = next !== "downloads";
   els.panelSettings.hidden = !isSet;
   els.tabs.hidden = isSet;
-  paintHero();
   els.tabs.style.setProperty("--i", next === "downloads" ? "1" : "0");
   els.settingsBtn.setAttribute("aria-pressed", String(isSet));
   for (const [tab, name] of [[els.tabVideos, "videos"], [els.tabDownloads, "downloads"]]) {
     tab.setAttribute("aria-selected", String(next === name));
     tab.tabIndex = next === name ? 0 : -1;
   }
+  paintHead();
   if (next === "downloads") loadJobs();
   schedule();
 }
 
 // ---- This page -------------------------------------------------------
+// Decides which cards show (the same video reaches us several ways), where each sits, and the counts.
+function arrange() {
+  const entries = lastCards.map((c) => videoCards.get(c.id)?.entry()).filter(Boolean);
+  const shown = visibleCardIds(entries);
+  let main = 0, minor = 0;
+  for (const card of lastCards) {
+    const made = videoCards.get(card.id);
+    if (!made) continue;
+    const visible = shown.has(card.id);
+    made.el.hidden = !visible;
+    // The main video(s) sit on top. Small side videos wait in a closed group below.
+    const home = card.role === "minor" ? els.minorList : els.videoList;
+    if (made.el.parentNode !== home) home.append(made.el);
+    if (visible) { if (card.role === "minor") minor++; else main++; }
+  }
+  counts.videos = main;
+  counts.minors = minor;
+  els.minorBox.hidden = !minor;
+  els.minorSum.textContent = `${minor} small video${minor === 1 ? "" : "s"} (side or preview)`;
+  paintHead();
+  els.videoEmpty.replaceChildren();
+  if (!main && !minor) renderEmpty(els.videoEmpty, { supported: lastSupported, onRescan: loadVideos });
+}
+
 async function loadVideos() {
   let res;
   try {
@@ -70,24 +105,17 @@ async function loadVideos() {
   const ids = new Set(res.cards.map((c) => c.id));
   for (const [id, c] of videoCards) if (!ids.has(id)) { c.el.remove(); videoCards.delete(id); }
   for (const card of res.cards) {
-    let made = videoCards.get(card.id);
+    const made = videoCards.get(card.id);
     if (made) made.update(card);
     else {
-      made = createCard(card, settings, () => loadJobs());
-      made.el.style.setProperty("--n", Math.min(videoCards.size, 6));
-      videoCards.set(card.id, made);
+      const fresh = createCard(card, settings, () => loadJobs(), arrange);
+      enter(fresh.el, videoCards.size);
+      videoCards.set(card.id, fresh);
     }
-    // The main video(s) sit on top. Small side videos wait in a closed group below.
-    const home = card.role === "minor" ? els.minorList : els.videoList;
-    if (made.el.parentNode !== home) home.append(made.el);
   }
-  const minors = res.cards.filter((c) => c.role === "minor").length;
-  els.minorBox.hidden = !minors;
-  els.minorSum.textContent = `${minors} small video${minors === 1 ? "" : "s"} on this page (side or preview)`;
-  hero.videos = res.cards.length;
-  paintHero();
-  els.videoEmpty.replaceChildren();
-  if (!res.cards.length) renderEmpty(els.videoEmpty, { supported: res.supported, onRescan: loadVideos });
+  lastCards = res.cards;
+  lastSupported = res.supported;
+  arrange();
 }
 
 async function checkHelper() {
@@ -113,8 +141,9 @@ async function loadJobs() {
   let jobs = [];
   try { jobs = await send("jobs"); } catch (e) { toast(e.message); return; }
   const active = jobs.filter((j) => !FINISHED.has(j.state)).length;
-  hero.running = active;
-  paintHero();
+  counts.running = active;
+  counts.jobs = jobs.length;
+  paintHead();
   els.count.hidden = !active;
   els.count.textContent = String(active);
   const ids = new Set(jobs.map((j) => j.id));
@@ -123,11 +152,11 @@ async function loadJobs() {
   for (const j of jobs) {
     let c = jobCards.get(j.id);
     if (c) c.update(j);
-    else { c = jobCard(j, loadJobs); c.el.style.setProperty("--n", Math.min(jobCards.size, 6)); jobCards.set(j.id, c); }
+    else { c = jobCard(j, loadJobs); enter(c.el, jobCards.size); jobCards.set(j.id, c); }
     if (prev ? prev.nextSibling !== c.el : els.jobList.firstChild !== c.el) els.jobList.insertBefore(c.el, prev ? prev.nextSibling : els.jobList.firstChild);
     prev = c.el;
   }
-  els.jobEmpty.replaceChildren(...(jobs.length ? (jobs.some((j) => FINISHED.has(j.state)) ? [h("div", { style: "margin-top:12px;text-align:center" }, clearButton(loadJobs))] : []) : [jobsEmpty()]));
+  els.jobEmpty.replaceChildren(...(jobs.length ? (jobs.some((j) => FINISHED.has(j.state)) ? [h("div", { class: "foot" }, clearButton(loadJobs))] : []) : [jobsEmpty()]));
 }
 
 function schedule() {
@@ -157,6 +186,7 @@ els.settingsBtn.addEventListener("click", () => {
 
 // ---- Start -------------------------------------------------------------
 (async function init() {
+  paintHead();
   try {
     settings = await send("settings");
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

@@ -112,5 +112,6 @@ export function cancelJob(jobId) {
 }
 
 export const probe = (url, referer) => request({ type: "probe", url, referer: referer || undefined }, 90000).then((m) => m.info);
+export const preview = (url, referer) => request({ type: "preview", url, referer: referer || undefined }, 100000).then((m) => m.clip);
 export const hello = () => request({ type: "hello" }, 8000);
 export const openPath = (path, reveal) => request({ type: reveal ? "reveal" : "open", path }, 20000);

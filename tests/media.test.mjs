@@ -72,14 +72,41 @@ test("pickTitle", () => {
   assert.equal(m.pickTitle({ url: "https://a.com/%E0%A4%A.mp4", pageTitle: "Q" }), "Q"); // bad escape must not throw
 });
 
-test("collapse merges same length, prefers page card", () => {
+test("visibleCardIds: same length = one video, the page card wins", () => {
   const a = { id: 1, source: "network", kind: "hls", info: { duration: 100, heights: [{ h: 720 }] } };
   const b = { id: 2, source: "page", kind: "page", info: { duration: 100.9, heights: [{ h: 1080 }, { h: 720 }], thumbnail: "x" } };
   const d = { id: 3, source: "network", kind: "file", info: { duration: 300 } };
   const n = { id: 4, source: "network", kind: "file", info: {} };
   const n2 = { id: 5, source: "network", kind: "file", info: {} };
-  const out = m.collapse([a, b, d, n, n2]);
-  assert.deepEqual(out.map((x) => x.id), [2, 3, 4, 5]);
+  assert.deepEqual([...m.visibleCardIds([a, b, d, n, n2])].sort(), [2, 3, 4, 5]);
+});
+
+test("visibleCardIds: audio is never merged into a video", () => {
+  const v = { id: 1, kind: "file", duration: 60 }, a = { id: 2, kind: "audio", duration: 60 };
+  assert.equal(m.visibleCardIds([v, a]).size, 2);
+});
+
+test("visibleCardIds: the Reddit-Vimeo case, three streams of one hidden player show as one card", () => {
+  const page = { id: "p", source: "page", kind: "page", info: { duration: 384, heights: [{ h: 720 }] } };
+  const hls = { id: "h", source: "network", kind: "hls", twinOf: "p" };
+  const dash = { id: "d", source: "network", kind: "dash", twinOf: "p" };
+  const file = { id: "f", source: "network", kind: "file", twinOf: "p" };
+  assert.deepEqual([...m.visibleCardIds([page, hls, dash, file])], ["p"]);
+  assert.deepEqual([...m.visibleCardIds([hls, page, file, dash])], ["p"]); // order does not matter
+  // before the page card's details arrive, the streams stay hidden too (nothing flickers)
+  assert.deepEqual([...m.visibleCardIds([{ ...page, info: null }, hls, dash, file])].length, 1);
+});
+
+test("visibleCardIds: if the player card fails, a working stream takes its place", () => {
+  const page = { id: "p", source: "page", kind: "page", failed: true };
+  const hls = { id: "h", source: "network", kind: "hls", twinOf: "p", info: { duration: 384, heights: [{ h: 720 }] } };
+  assert.deepEqual([...m.visibleCardIds([page, hls])], ["h"]);
+});
+
+test("visibleCardIds: a stream with a clearly different length is a different video", () => {
+  const page = { id: "p", source: "page", kind: "page", info: { duration: 384, heights: [] } };
+  const other = { id: "o", source: "network", kind: "file", twinOf: "p", info: { duration: 20, heights: [] } };
+  assert.equal(m.visibleCardIds([page, other]).size, 2);
 });
 
 test("formatters", () => {

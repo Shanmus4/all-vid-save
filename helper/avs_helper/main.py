@@ -3,8 +3,11 @@ import subprocess
 import sys
 import threading
 
-from . import VERSION, framing, tools, validate
+from . import VERSION, framing, preview, tools, validate
 from .jobs import Jobs
+
+
+_PREVIEW_SLOT = threading.Semaphore(1)
 
 
 def _bad(send, req_id, message):
@@ -22,6 +25,18 @@ def handle(msg, send, jobs):
         elif kind == "probe":
             jobs.probe(req_id, validate.validate_url(msg.get("url")),
                        validate.validate_optional_url(msg.get("referer")))
+        elif kind == "preview":
+            url, referer = validate.validate_url(msg.get("url")), validate.validate_optional_url(msg.get("referer"))
+            if not _PREVIEW_SLOT.acquire(blocking=False):  # one clip at a time; the popup just tries later
+                return send({"id": req_id, "type": "error", "code": "busy", "message": "Another preview is running."})
+            try:
+                clip, err = preview.make_clip(url, referer)
+            finally:
+                _PREVIEW_SLOT.release()
+            if err:
+                send({"id": req_id, "type": "error", "code": err[0], "message": err[1]})
+            else:
+                send({"id": req_id, "type": "preview", "clip": clip})
         elif kind == "download":
             job_id = validate.validate_job_id(msg.get("id"))
             args = (job_id, validate.validate_url(msg.get("url")),

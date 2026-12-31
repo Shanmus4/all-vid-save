@@ -7,18 +7,22 @@
   <link rel="stylesheet" href="/extension/popup/popup.css">
 </head>
 <body>
-  <header class="hero" id="hero" data-view="videos">
-    <div class="facets" aria-hidden="true"></div>
-    <div class="hero-top">
-      <div class="brand">
-        <span class="logo" aria-hidden="true"><svg viewBox="20 36 216 180"><polygon class="sl" points="28,44 103,44 123,78.6 123,208.5"/><polygon class="sr" points="228,44 153,44 133,78.6 133,208.5"/></svg></span>
-        <h1>All Vid Save</h1>
-      </div>
-      <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" aria-pressed="false"></button>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 256 256" aria-hidden="true">
+        <rect class="lg-tile" width="256" height="256" rx="64"/>
+        <path class="lg-tri" d="M82 78h92l-46 78z" stroke-width="22" stroke-linejoin="round"/>
+        <rect class="lg-bar" x="72" y="196" width="112" height="22" rx="11"/>
+      </svg>
+      <h1>All Vid Save</h1>
     </div>
-    <p class="hero-label" id="hero-label" aria-live="polite"></p>
-    <div class="hero-num" id="hero-num"></div>
+    <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" aria-pressed="false"></button>
   </header>
+
+  <section class="head" id="head" aria-live="polite">
+    <h2 id="head-title"></h2>
+    <p id="head-sub"></p>
+  </section>
 
   <nav class="tabs" role="tablist" aria-label="Sections" id="tabs">
     <button role="tab" id="tab-videos" aria-controls="panel-videos" aria-selected="true" type="button">This page</button>
@@ -31,7 +35,10 @@
     <section id="panel-videos" role="tabpanel" aria-labelledby="tab-videos">
       <div id="banner"></div>
       <div id="video-list" class="stack"></div>
-      <details id="minor-box" class="more" hidden><summary id="minor-sum"></summary><div id="minor-list" class="stack"></div></details>
+      <details id="minor-box" class="more" hidden>
+        <summary id="minor-sum"></summary>
+        <div id="minor-list" class="stack"></div>
+      </details>
       <div id="video-empty"></div>
     </section>
     <section id="panel-downloads" role="tabpanel" aria-labelledby="tab-downloads" hidden>

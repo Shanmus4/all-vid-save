@@ -1,5 +1,5 @@
 // "Downloads" tab: progress, play, show in folder, cancel, retry.
-import { h, button, emptyState, send, toast } from "./dom.js";
+import { h, button, emptyState, icon, send, toast } from "./dom.js";
 import { formatBytes } from "../src/media.js";
 import { fraction, formatSpeed, formatEta, FINISHED } from "../src/jobs-model.js";
 
@@ -12,38 +12,46 @@ function modeText(j) {
 function line(j) {
   const f = fraction(j);
   if (j.state === "running") {
-    const pct = f == null ? "" : Math.round(f * 100) + "%";
-    return [pct, formatBytes(j.total), formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") || "Downloading";
+    return [formatBytes(j.total), formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") || (f == null ? "Downloading" : "");
   }
   if (j.state === "done") return ["Saved", formatBytes(j.size), modeText(j)].filter(Boolean).join(" · ");
   if (j.state === "error") return j.error?.message || "The download failed.";
   return LABEL[j.state] + " · " + modeText(j);
 }
 
+const toneOf = (id) => parseInt(String(id).slice(-1), 36) % 3 || 0;
+
 export function jobCard(j, refresh) {
   const act = async (type) => {
     try { await send(type, { id: j.id }); } catch (e) { toast(e.message); }
     refresh();
   };
-  const bar = h("div", { class: "bar", role: "progressbar", "aria-label": "Progress of " + j.title });
+  const badge = h("div", { class: "badge", "data-tone": String(toneOf(j.id)) }, icon(j.mode === "video" ? "film" : "music"));
+  const title = h("p", { class: "title", text: j.title });
+  const meta = h("p", { class: "meta" });
+  const pct = h("span", { class: "pct" });
   const fill = h("i");
-  bar.append(fill);
-  const meta = h("p", { class: "meta" + (j.state === "error" ? " err" : j.state === "done" ? " ok" : "") });
+  const bar = h("div", { class: "bar", role: "progressbar", "aria-label": "Progress of " + j.title }, fill);
   const actions = h("div", { class: "controls" });
-  const root = h("article", { class: "card", "data-id": j.id },
-    h("div", { class: "grow" }, h("p", { class: "title", text: j.title }), meta), bar, actions);
+  const root = h("article", { class: "card job", "data-id": j.id },
+    h("div", { class: "row" }, badge, h("div", { class: "grow" }, title, meta), pct), bar, actions);
 
+  let shownState = null;
   function draw(job) {
     j = job;
-    root.dataset.state = j.state;
     const f = fraction(j);
     meta.textContent = line(j);
     meta.className = "meta" + (j.state === "error" ? " err" : j.state === "done" ? " ok" : "");
-    bar.hidden = FINISHED.has(j.state) && j.state !== "done";
-    bar.classList.toggle("busy", !FINISHED.has(j.state) && f == null || j.state === "converting");
+    pct.textContent = j.state === "running" && f != null ? Math.round(f * 100) + "%" : "";
+    root.dataset.state = j.state;
+    bar.hidden = FINISHED.has(j.state);
+    bar.classList.toggle("busy", !FINISHED.has(j.state) && (f == null || j.state === "converting"));
     fill.style.width = f == null ? "" : Math.round(f * 100) + "%";
     if (f != null) bar.setAttribute("aria-valuenow", String(Math.round(f * 100)));
     else bar.removeAttribute("aria-valuenow");
+    // The buttons only change when the state does. Rebuilding them on every update would swallow hover and clicks.
+    if (shownState === j.state) return;
+    shownState = j.state;
     actions.replaceChildren();
     if (j.state === "done") {
       actions.append(

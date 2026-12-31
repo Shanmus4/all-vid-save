@@ -29,9 +29,9 @@ export async function renderSettings(root, settings, { onChange, onClose }) {
   const check = (id, label, hint, key) => h("div", { class: "field" },
     h("div", { class: "check" }, h("label", { for: id, text: label }),
       h("input", { type: "checkbox", id, checked: s[key], onchange: (e) => commit({ [key]: e.target.checked }) })),
-    h("p", { class: "hint", text: hint }));
+    h("p", { class: "hint-text", text: hint }));
 
-  const status = h("p", { class: "hint", text: "Checking the helper program..." });
+  const status = h("p", { class: "hint-text", text: "Checking the helper program..." });
   send("hello").then(
     (r) => { status.textContent = `Helper ready. yt-dlp ${r.tools?.ytdlp?.version || "missing"}, ffmpeg ${r.tools?.ffmpeg?.version ? "ready" : "missing"}.`; },
     (e) => { status.textContent = e.message; });
@@ -40,7 +40,7 @@ export async function renderSettings(root, settings, { onChange, onClose }) {
     h("div", { class: "set-head" }, h("h2", { text: "Settings" }), h("div", {}, saved, " ", button("Done", { cls: "btn small", onclick: onClose }))),
     h("div", { class: "card" },
       h("div", { class: "field" }, h("label", { for: "set-folder", text: "Folder name" }), folder,
-        h("p", { class: "hint", text: "Saved inside your Downloads folder." })),
+        h("p", { class: "hint-text", text: "Saved inside your Downloads folder." })),
       h("div", { class: "field" }, h("label", { for: "set-quality", text: "Default quality" }), select("set-quality", QUALITY, s.quality, "quality", true)),
       h("div", { class: "field" }, h("label", { for: "set-format", text: "Default format" }), select("set-format", FORMAT, s.format, "format")),
       check("set-site", "A folder for each site", "Puts videos in a sub folder named after the site.", "bySite"),
@@ -48,5 +48,5 @@ export async function renderSettings(root, settings, { onChange, onClose }) {
     h("div", { class: "card", style: "margin-top:12px" },
       h("div", { class: "field" }, h("span", { class: "lbl", text: "Helper program" }), status),
       h("div", { class: "field" }, h("span", { class: "lbl", text: "What this extension can do" }),
-        h("p", { class: "hint", text: "It reads the web addresses of video the page loads, only to list them here. It saves a video only when you press Save. Public videos only: copy protected, login or paid videos are refused." }))));
+        h("p", { class: "hint-text", text: "It reads the web addresses of video the page loads, only to list them here. It saves a video only when you press Save. Public videos only: copy protected, login or paid videos are refused." }))));
 }

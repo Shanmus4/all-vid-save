@@ -118,22 +118,32 @@ export function pickTitle({ domTitle, url, pageTitle }) {
 }
 
 /**
- * Two cards that show the same video should be one. Same length (within 1.5 s) and one of them is
- * from the page address or has more qualities: keep that one. Cards without a length are never merged.
+ * Which cards to show. One video often reaches us several ways (the page's player, its HLS playlist, its DASH
+ * manifest, a plain file), so the same video would be listed 2 to 4 times. Cards are the same video when their
+ * lengths agree within 1.5 s. A card flagged twinOf (a network stream found on a page whose one main player hides
+ * its address) is treated as the same video as that player until its own details say otherwise.
+ * entries: [{id, source, kind, duration, info, failed, twinOf}]. Returns the set of ids to show.
  */
-export function collapse(cards) {
-  const score = (c) => (c.source === "page" ? 1000 : 0) + (c.info?.heights?.length || 0) * 10 + (c.info?.thumbnail ? 1 : 0);
-  const out = [];
-  for (const c of cards) {
-    const d = c.info?.duration ?? c.duration ?? null;
-    const twin = d == null ? null : out.find((o) => {
-      const od = o.info?.duration ?? o.duration ?? null;
-      return od != null && Math.abs(od - d) <= 1.5 && o.kind !== "audio" && c.kind !== "audio";
-    });
-    if (!twin) out.push(c);
-    else if (score(c) > score(twin)) out[out.indexOf(twin)] = c;
+export function visibleCardIds(entries) {
+  const dur = (e) => e.info?.duration ?? e.duration ?? null;
+  const settled = (e) => !!e.info || !!e.failed;
+  const score = (e) => (e.failed ? -1e6 : 0) + (e.source === "page" ? 1000 : 0) + (e.info?.heights?.length || 0) * 10 + (e.info?.thumbnail ? 1 : 0);
+  const same = (a, b) => {
+    const da = dur(a), db = dur(b);
+    if (a.twinOf === b.id || b.twinOf === a.id) {
+      if (!settled(a) || !settled(b) || a.failed !== b.failed) return true; // not known yet, or only one side works
+      return da == null || db == null || Math.abs(da - db) <= 1.5;
+    }
+    if (a.kind === "audio" || b.kind === "audio") return false;
+    return da != null && db != null && Math.abs(da - db) <= 1.5;
+  };
+  const winners = [];
+  for (const e of entries) {
+    const at = winners.findIndex((w) => same(e, w));
+    if (at < 0) winners.push(e);
+    else if (score(e) > score(winners[at])) winners[at] = e;
   }
-  return out;
+  return new Set(winners.map((w) => w.id));
 }
 
 // A video smaller than this share of the biggest one on the page is a side thumbnail, not the main video.

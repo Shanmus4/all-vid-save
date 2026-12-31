@@ -143,3 +143,25 @@ test("thumbnail: the Reddit case, a file seen only by the network gets the frame
     scans: [{ result: [{ src: "", blob: true, width: 640, height: 360, area: 230400, duration: 20, poster: "", frame: DATA, frameUrl: pageUrl }] }], pageUrl, pageTitle: "P" });
   assert.ok(cards.length >= 1 && cards.every((c) => c.poster === DATA));
 });
+
+test("duplicates: streams the page's own <video> does not explain are tagged as twins of a hidden main player", () => {
+  const cards = buildCards({
+    netItems: [net("https://v.example.net/a.m3u8", { kind: "hls" }), net("https://v.example.net/b.mpd", { kind: "dash" }), net("https://v.example.net/c.mp4")],
+    scans: [{ result: [{ src: "", blob: true, width: 640, height: 360, area: 230400, duration: 384, frameUrl: "https://player.example.net/video/1" }] }],
+    pageUrl, pageTitle: "P",
+  });
+  const page = cards.find((c) => c.kind === "page");
+  assert.ok(page);
+  const rest = cards.filter((c) => c !== page);
+  assert.equal(rest.length, 3);
+  assert.ok(rest.every((c) => c.twinOf === page.id));
+});
+
+test("duplicates: a stream the page's <video> accounts for is not a twin, and no twin tags without a hidden main player", () => {
+  const cards = buildCards({
+    netItems: [net("https://example.org/a.mp4"), net("https://example.org/other.mp4")],
+    scans: [{ result: [{ src: "https://example.org/a.mp4", width: 640, height: 360, area: 230400, duration: 42 }] }],
+    pageUrl, pageTitle: "P",
+  });
+  assert.ok(cards.every((c) => c.twinOf === null));
+});
