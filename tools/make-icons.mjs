@@ -33,14 +33,15 @@ const inTile = (x, y) => {
 const inTri = (x, y) => inside(tri, x, y) || [0, 1, 2].some((k) => segDist(x, y, tri[k], tri[(k + 1) % 3]) <= TRI_R);
 const inBar = (x, y) => segDist(x, y, bar[0], bar[1]) <= BAR_R;
 
-function png(size) {
-  const SS = 4, scale = size / 256, raw = Buffer.alloc((size * 4 + 1) * size);
+function png(size, art = size) {
+  // art: the size of the drawing inside the square. The store icon is 96 inside 128 (16 px of clear edge on each side).
+  const SS = 4, scale = art / 256, pad = (size - art) / 2, raw = Buffer.alloc((size * 4 + 1) * size);
   for (let y = 0; y < size; y++) {
     raw[y * (size * 4 + 1)] = 0;
     for (let x = 0; x < size; x++) {
       let g = 0, l = 0, t = 0;
       for (let sy = 0; sy < SS; sy++) for (let sx = 0; sx < SS; sx++) {
-        const px = (x + (sx + 0.5) / SS) / scale, py = (y + (sy + 0.5) / SS) / scale;
+        const px = (x - pad + (sx + 0.5) / SS) / scale, py = (y - pad + (sy + 0.5) / SS) / scale;
         if (!inTile(px, py)) continue;
         t++;
         if (inTri(px, py)) g++; else if (inBar(px, py)) l++;
@@ -61,5 +62,7 @@ function png(size) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr[8] = 8; ihdr[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
-for (const s of [16, 32, 48, 128]) writeFileSync(join(out, `icon${s}.png`), png(s));
+for (const s of [16, 32, 48]) writeFileSync(join(out, `icon${s}.png`), png(s));
+writeFileSync(join(out, "icon128.png"), png(128, 96)); // Chrome Web Store rule: 96 px drawing, 16 px clear edge
+console.log("store icon uses 96 of 128");
 console.log("icons written");

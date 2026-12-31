@@ -38,3 +38,4 @@ docs/archive/
 docs/reference/
 docs/work/*
 !docs/work/T12-cases.md
+dist/

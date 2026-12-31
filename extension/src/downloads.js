@@ -3,6 +3,7 @@ import { startJob, cancelJob, pauseJob, resumeJob, itemJob, onHelperMessage, ope
 import { newJob, itemsFrom, findDuplicate, applyMessage, trim, markInterrupted, FINISHED } from "./jobs-model.js";
 import { loadSettings, pickHeight } from "./settings.js";
 import { isHttp, kindOf } from "./media.js";
+import { EDITION } from "./edition.js";
 
 const VIDEO_MODES = ["video", "mkv"];
 const MODES = [...VIDEO_MODES, "mp3", "m4a"];
@@ -53,7 +54,7 @@ function launch(job, settings) {
       url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined, playlist: job.playlist || undefined,
       title: job.title, folder: settings.folder, bySite: settings.bySite, site: job.site,
       items: job.items?.map(({ i, t, u }) => ({ i, t, u })),
-      cookies: settings.ytCookies || undefined, nativeMkv: job.nativeMkv || undefined,
+      cookies: (!EDITION.store && settings.ytCookies) || undefined, nativeMkv: job.nativeMkv || undefined,
     });
   } catch (e) {
     applyMessage(job, { type: "error", code: e.code || "no_helper", message: e.message });

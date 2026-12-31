@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Store images</title>
+<style>
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 200 800; src: url("/extension/assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2"); }
+:root { --ink: #111111; --green: #7fd48b; --lilac: #c8b4fb; --yellow: #f6d65a; --ground: #f4f4f8; --muted: #55556a; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+.frame { position: relative; overflow: hidden; background: var(--lilac); }
+.shot { width: 1280px; height: 800px; display: flex; align-items: center; padding: 0 90px 0 96px; gap: 70px; background: radial-gradient(900px 600px at 15% 10%, #e6dcff, transparent 70%), radial-gradient(800px 600px at 100% 100%, #bff0c8, transparent 65%), var(--lilac); }
+.words { flex: 1; }
+.words .k { display: inline-block; font-weight: 800; font-size: 18px; letter-spacing: .04em; background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 999px; margin-bottom: 26px; }
+.words h2 { font-weight: 800; font-size: 62px; line-height: 1.04; letter-spacing: -.02em; color: var(--ink); }
+.words p { margin-top: 24px; font-weight: 500; font-size: 26px; line-height: 1.4; color: #2a2a3c; max-width: 520px; }
+.pop { height: 700px; width: 450px; border-radius: 34px; box-shadow: 0 30px 60px -20px rgb(40 20 90 / .5), 0 0 0 1px rgb(255 255 255 / .6); flex: none; }
+.pop img { width: 100%; height: 100%; display: block; border-radius: 34px; }
+.small { width: 440px; height: 280px; background: var(--ink); display: grid; place-items: center; }
+.marquee { width: 1400px; height: 560px; background: var(--ink); display: flex; align-items: center; justify-content: center; gap: 70px; }
+.mark { width: 188px; height: 188px; }
+.marquee .mark { width: 300px; height: 300px; }
+.name { font-weight: 800; color: #fff; letter-spacing: -.02em; }
+.small .stack { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.small .name { font-size: 40px; }
+.marquee .name { font-size: 96px; line-height: 1; }
+.marquee .sub { margin-top: 20px; font-weight: 600; font-size: 34px; color: var(--lilac); }
+.bar { display: block; }
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const kind = q.get("k");
+const MARK = `<svg class="mark" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="64" fill="#111111"/><path d="M82 78h92l-46 78z" fill="#7fd48b" stroke="#7fd48b" stroke-width="22" stroke-linejoin="round"/><rect x="72" y="196" width="112" height="22" rx="11" fill="#c8b4fb"/></svg>`;
+const MARK_ON_DARK = MARK.replace('fill="#111111"', 'fill="#1d1d26" stroke="#2f2f3d" stroke-width="3"');
+const SHOTS = {
+  1: ["Finds the videos", "See every public video on the page.", "One card for each video, with its length, size and kind. No hunting through page code.", "popup-list"],
+  2: ["Pick the quality", "Choose a quality. See what you get.", "Each size says original, repacked or converted, so there are no surprises in the file.", "popup-quality"],
+  3: ["Pick the format", "MP4, MKV, MP3 or M4A.", "A default that follows the site, or your own choice on every card.", "popup-format"],
+  4: ["Saves to your Mac", "Watch it save, then open it.", "Pause, continue, play or show the file in its folder. Everything stays in your Downloads folder.", "popup-downloads"],
+};
+const root = document.getElementById("root");
+if (SHOTS[kind]) {
+  const [tag, head, text, img] = SHOTS[kind];
+  root.innerHTML = `<div class="frame shot"><div class="words"><span class="k">${tag}</span><h2>${head}</h2><p>${text}</p></div><div class="pop"><img src="/store/source/${img}.png" alt=""></div></div>`;
+} else if (kind === "small") {
+  root.innerHTML = `<div class="frame small"><div class="stack">${MARK_ON_DARK}<div class="name">All Vid Save</div></div></div>`;
+} else if (kind === "marquee") {
+  root.innerHTML = `<div class="frame marquee">${MARK_ON_DARK}<div><div class="name">All Vid Save</div><div class="sub">Saves the public videos you are watching</div></div></div>`;
+}
+</script></body></html>

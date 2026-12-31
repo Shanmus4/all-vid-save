@@ -7,7 +7,10 @@ Small fixes are welcome. Keep changes small and tested.
 node --test tests/*.test.mjs
 cd helper && PYTHONPATH=. python3 -B -m unittest discover -s tests -t .
 bash tools/guard.sh   # run before a commit: blocks media files, keys and private paths
+node tools/build-store.mjs   # packs the Chrome Web Store zip and the helper zip into dist/
 ```
+
+The repository always holds the GitHub edition (`extension/src/edition.js` says `store: false`). Only the build script flips it for the store zip. Never commit `store: true`.
 
 ## Rules of the project
 - Public videos only. No DRM bypass, no login or paywall bypass, no cookie reading.

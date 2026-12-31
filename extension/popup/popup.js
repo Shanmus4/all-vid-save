@@ -28,6 +28,7 @@ const jobCards = new Map();
 const savingJobs = new Map(); // address -> the job that is saving it now, so "This page" can say so
 let lastCards = [];
 let lastSupported = true;
+let lastBlocked = false;
 const counts = { videos: 0, minors: 0, running: 0, jobs: 0 };
 let pollTimer = null;
 
@@ -40,8 +41,8 @@ function paintHead() {
     sub = "Files go to your Downloads folder";
   } else {
     const n = counts.videos;
-    title = n ? `${n} video${n === 1 ? "" : "s"}` : "No videos yet";
-    sub = n ? (counts.minors ? `on this page, and ${counts.minors} small` : "found on this page") : "Press play, then reload";
+    title = n ? `${n} video${n === 1 ? "" : "s"}` : lastBlocked ? "Not on YouTube" : "No videos yet";
+    sub = n ? (counts.minors ? `on this page, and ${counts.minors} small` : "found on this page") : lastBlocked ? "Other sites work as usual" : "Press play, then reload";
   }
   els.headTitle.textContent = title;
   els.headSub.textContent = sub;
@@ -98,7 +99,7 @@ function arrange() {
   els.minorSum.textContent = `${minor} small video${minor === 1 ? "" : "s"} (side or preview)`;
   paintHead();
   els.videoEmpty.replaceChildren();
-  if (!main && !minor) renderEmpty(els.videoEmpty, { supported: lastSupported, onRescan: sync });
+  if (!main && !minor) renderEmpty(els.videoEmpty, { supported: lastSupported, blocked: lastBlocked, onRescan: sync });
 }
 
 async function loadVideos() {
@@ -128,6 +129,7 @@ async function loadVideos() {
   }
   lastCards = res.cards;
   lastSupported = res.supported;
+  lastBlocked = !!res.blocked;
   arrange();
 }
 

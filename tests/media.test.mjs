@@ -242,3 +242,12 @@ test("a Studio edit page maps to the public watch address", () => {
   assert.equal(m.studioWatchUrl("https://www.youtube.com/watch?v=IcM6-y1itog"), null);
   assert.equal(m.studioWatchUrl("https://studio.youtube.com.evil.net/video/IcM6-y1itog/edit"), null);
 });
+
+test("the store edition leaves YouTube out; the GitHub edition blocks nothing", () => {
+  const store = { store: true }, github = { store: false };
+  for (const u of ["https://www.youtube.com/watch?v=abc", "https://youtu.be/abc", "https://studio.youtube.com/video/abc/edit", "https://www.youtube-nocookie.com/embed/abc", "https://rr3---sn-x.googlevideo.com/videoplayback"]) {
+    assert.equal(m.isBlockedHere(u, store), true, u);
+    assert.equal(m.isBlockedHere(u, github), false, u);
+  }
+  for (const u of ["https://vimeo.com/1", "https://notyoutube.com/x", "https://youtube.com.evil.net/x", "https://example.org/watch?v=youtube.com", "bad"]) assert.equal(m.isBlockedHere(u, store), false, u);
+});

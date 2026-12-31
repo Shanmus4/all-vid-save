@@ -1,6 +1,7 @@
 // "This page" tab: one card per video found on the open page.
 import { h, button, emptyState, icon, send, toast } from "./dom.js";
 import { formatBytes, formatDuration, isHttp, betterTitle, tagOf, kindOf, kindWord, siteFormat } from "../src/media.js";
+import { EDITION } from "../src/edition.js";
 import { pickHeight } from "../src/settings.js";
 import { createQueue } from "../src/queue.js";
 import { attachPreview } from "./preview.js";
@@ -151,7 +152,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     if (err && !BLOCKING[err.code]) {
       const retry = button("Check again", { cls: "link", onclick: () => { state.err = null; draw(); startProbe(true); } });
       const calm = err.code === "botcheck" || err.code === "cookies"; // a robot check is not the video's fault: say so, and keep Save available
-      const ytHint = err.code === "botcheck" && isYouTube(state.card.url) && !settings.ytCookies ? "For YouTube you can turn on \"Use my Chrome sign-in for YouTube\" in Settings. " : "";
+      const ytHint = !EDITION.store && err.code === "botcheck" && isYouTube(state.card.url) && !settings.ytCookies ? "For YouTube you can turn on \"Use my Chrome sign-in for YouTube\" in Settings. " : "";
       controls.append(h("p", { class: calm ? "meta note" : "meta err note" }, calm ? `${err.message} ${ytHint}` : `Could not read the details (${err.message}) `, retry));
     }
   }
@@ -222,7 +223,9 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
   };
 }
 
-export function renderEmpty(el, { supported, onRescan }) {
+export function renderEmpty(el, { supported, blocked, onRescan }) {
+  if (blocked) return el.replaceChildren(emptyState({ ico: "empty", plain: true, title: "YouTube is not supported",
+    text: "This version of All Vid Save does not work with YouTube, because the Chrome Web Store does not allow it. Other sites work as usual." }));
   el.replaceChildren(supported
     ? emptyState({ ico: "empty", plain: true, title: "No videos found yet",
         text: "Press play on the video, then reload. Some sites only show their video after it starts.",

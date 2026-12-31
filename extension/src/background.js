@@ -2,9 +2,10 @@
 import { onHeaders, onCommitted, onHistory, readTab, dropTab, setBadge, updateTab } from "./tabs.js";
 import { buildCards } from "./cards.js";
 import { scanPage } from "./scan.js";
-import { isScannablePage, visibleCardIds } from "./media.js";
+import { isBlockedHere, isScannablePage, visibleCardIds } from "./media.js";
 import { hello, probe, preview } from "./helper.js";
 import * as dl from "./downloads.js";
+import { EDITION } from "./edition.js";
 import { loadSettings, saveSettings } from "./settings.js";
 
 // Listeners must be added right away, every time the worker starts.
@@ -34,6 +35,7 @@ async function tabCards(tabId) {
   const tab = await chrome.tabs.get(tabId);
   const url = tab.url || "";
   if (!isScannablePage(url)) return { supported: false, cards: [], pageUrl: url, pageTitle: tab.title || "" };
+  if (isBlockedHere(url)) return { supported: true, blocked: true, cards: [], pageUrl: url, pageTitle: tab.title || "" };
   const st = await readTab(tabId);
   if (!st.pageUrl) await updateTab(tabId, (s) => { s.pageUrl = url; return true; });
   let scans = [];
@@ -72,7 +74,7 @@ async function cachedProbe(url, referer) {
   if (hit) { if (hit.error) throw hit.error; return hit.info; }
   if (probing.has(url)) return probing.get(url);
   const { ytCookies } = await loadSettings();
-  const p = probe(url, referer, ytCookies)
+  const p = probe(url, referer, !EDITION.store && ytCookies)
     .then((info) => { cachePut(url, { info }); return info; },
       (error) => { cachePut(url, { error, until: Date.now() + FAIL_CACHE_MS }); throw error; })
     .finally(() => probing.delete(url));
@@ -95,11 +97,14 @@ async function cachedPreview(url, referer) {
   return p;
 }
 
+// The store edition refuses YouTube addresses here too, so no path (a pasted card, an old job) can reach the helper with one.
+const notHere = (url) => { if (isBlockedHere(url)) throw Object.assign(new Error("This version does not work with YouTube."), { code: "blocked" }); };
+
 const handlers = {
-  preview: ({ url, referer }) => cachedPreview(url, referer),
+  preview: ({ url, referer }) => { notHere(url); return cachedPreview(url, referer); },
   cards: ({ tabId }) => tabCards(tabId),
-  probe: ({ url, referer }) => cachedProbe(url, referer),
-  download: (m) => dl.download(m),
+  probe: ({ url, referer }) => { notHere(url); return cachedProbe(url, referer); },
+  download: (m) => { notHere(m.item?.url); return dl.download(m); },
   jobs: () => dl.list(),
   cancel: ({ id }) => dl.cancel(id),
   retry: ({ id }) => dl.retry(id),

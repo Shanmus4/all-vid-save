@@ -1,4 +1,5 @@
 // Pure helpers: decide what counts as a video, tidy addresses, pick names. No Chrome APIs here, so they can be tested.
+import { EDITION } from "./edition.js";
 
 const SEGMENT_EXT = new Set(["ts", "m4s", "cmfv", "cmfa", "m4f", "mts", "aac_seg"]);
 const FILE_EXT = new Set(["mp4", "m4v", "webm", "mov", "mkv", "flv", "avi", "ogv", "3gp", "wmv", "mpg", "mpeg"]);
@@ -162,6 +163,15 @@ const DRM_HOSTS = /(^|\.)(netflix|disneyplus|hulu|primevideo|max|hbomax|peacockt
 
 export function isDrmSite(url) {
   try { return DRM_HOSTS.test(new URL(url).hostname); } catch { return false; }
+}
+
+const YOUTUBE_HOSTS = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com)$/i;
+
+/** True for an address this edition must not touch. Only the Chrome Web Store edition blocks anything (YouTube),
+ *  because the store's rules do not allow YouTube downloads. The GitHub edition blocks nothing. */
+export function isBlockedHere(url, edition = EDITION) {
+  if (!edition.store) return false;
+  try { return YOUTUBE_HOSTS.test(new URL(url).hostname); } catch { return false; }
 }
 
 const PLAYLIST_PATH = /\/(playlists?|sets|showcases?|albums?|series|courses?)\//i;

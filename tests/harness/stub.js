@@ -31,9 +31,36 @@ const infos = {
   k1: { title: "Hover me (sample clip)", duration: 20, has_video: true, has_audio: true, heights: [] },
   c4: { title: "podcast", duration: 300, has_video: false, has_audio: true, heights: [] },
 };
+// Store pictures: invented clips and drawn thumbnails, so no real video frame or brand appears in the store images.
+const storeScene = ["store", "storejobs"].includes(new URLSearchParams(location.search).get("s"));
+if (storeScene) {
+  const art = (a, b, shape) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='320' height='180' fill='url(#g)'/>${shape}</svg>`);
+  const posters = {
+    lake: art("#f7c59f", "#4d6a8f", "<circle cx='230' cy='62' r='26' fill='#fff3d6'/><path d='M0 120 L70 72 L130 112 L200 64 L320 130 L320 180 L0 180Z' fill='#2f4560'/><rect y='128' width='320' height='52' fill='#27384d' opacity='.55'/>"),
+    market: art("#ffd36e", "#e0628a", "<rect x='40' y='84' width='70' height='60' fill='#fff' opacity='.85'/><rect x='130' y='70' width='70' height='74' fill='#fff' opacity='.7'/><rect x='220' y='92' width='60' height='52' fill='#fff' opacity='.85'/><rect y='144' width='320' height='36' fill='#7a2e55' opacity='.6'/>"),
+    talk: art("#b9a7f5", "#2b2a55", "<circle cx='160' cy='72' r='26' fill='#f3e8ff'/><path d='M104 160 Q160 96 216 160Z' fill='#f3e8ff'/>"),
+  };
+  cards.length = 0;
+  cards.push(
+    { id: "s1", url: "https://example.org/media/lake-timelapse.m3u8", kind: "hls", source: "network", size: null, poster: posters.lake, duration: 222, referer: null, pageUrl: "https://example.org/watch", title: "Lake at sunrise (time lapse)", role: "main", twinOf: null },
+    { id: "s2", url: "https://example.org/media/market-walk.mp4", kind: "file", source: "network", size: 96e6, poster: posters.market, duration: 154, referer: null, pageUrl: "https://example.org/watch", title: "Evening market walk", role: "main", twinOf: null },
+    { id: "s3", url: "https://example.org/media/talk-audio.mp3", kind: "audio", source: "network", size: 31e6, poster: posters.talk, duration: 1960, referer: null, pageUrl: "https://example.org/watch", title: "Design talk (audio)", role: "main", twinOf: null });
+  const k = (v, m) => ({ video: v, mkv: m });
+  Object.assign(infos, {
+    s1: { title: "Lake at sunrise (time lapse)", duration: 222, thumbnail: null, has_video: true, has_audio: true, audio_sizes: { m4a: 3.4e6, mp3: 3.6e6 }, audio_kinds: { m4a: "original", mp3: "recode" },
+      heights: [{ h: 1080, size: 210e6, sizes: k(210e6, 190e6), kinds: k("original", "remux") }, { h: 720, size: 120e6, sizes: k(120e6, 110e6), kinds: k("original", "remux") }, { h: 480, size: 62e6, sizes: k(62e6, 58e6), kinds: k("original", "remux") }] },
+    s2: { title: "Evening market walk", duration: 154, thumbnail: null, has_video: true, has_audio: true, audio_sizes: { m4a: 2.4e6, mp3: 2.5e6 }, audio_kinds: { m4a: "original", mp3: "recode" },
+      heights: [{ h: 720, size: 96e6, sizes: k(96e6, 88e6), kinds: k("original", "remux") }, { h: 480, size: 48e6, sizes: k(48e6, 44e6), kinds: k("original", "remux") }] },
+    s3: { title: "Design talk (audio)", duration: 1960, thumbnail: null, has_video: false, has_audio: true, heights: [], audio_sizes: { m4a: 31e6, mp3: 31e6 }, audio_kinds: { m4a: "original", mp3: "original" } },
+  });
+}
 const q = new URLSearchParams(location.search);
 const scenario = q.get("s") || "normal";
-let jobs = scenario === "jobs" ? [
+let jobs = scenario === "storejobs" ? [
+  { id: "t1", title: "Lake at sunrise (time lapse)", mode: "video", height: 1080, state: "running", done: 126e6, total: 210e6, speed: 6.4e6, eta: 13, site: "example.org", createdAt: 3, thumb: null },
+  { id: "t2", title: "Evening market walk", mode: "mkv", height: 720, state: "done", size: 88e6, path: "/x/a.mkv", name: "a.mkv", site: "example.org", kind: "remux", createdAt: 2 },
+  { id: "t3", title: "Design talk (audio)", mode: "mp3", height: null, state: "done", size: 31e6, path: "/x/a.mp3", name: "a.mp3", site: "example.org", createdAt: 1 },
+] : scenario === "jobs" ? [
   { id: "j1", title: "Big Buck Bunny", mode: "video", height: 1080, state: "running", done: 84e6, total: 210e6, speed: 3.2e6, eta: 40, createdAt: 5 },
   { id: "j2", title: "Merging parts", mode: "video", height: 720, state: "converting", convert: true, kind: "recode", done: 1, total: 1, createdAt: 4 },
   { id: "j3", title: "Podcast episode", mode: "mp3", height: null, state: "done", size: 5100000, path: "/x/a.mp3", name: "a.mp3", createdAt: 3 },
@@ -52,11 +79,11 @@ const ok = (data) => ({ ok: true, data });
 const fail = (code, message) => ({ ok: false, error: { code, message } });
 
 const handlers = {
-  cards: async () => scenario === "empty" ? ok({ supported: true, cards: [] }) : scenario === "unsupported" ? ok({ supported: false, cards: [] }) : ok({ supported: true, cards }),
+  cards: async () => scenario === "blocked" ? ok({ supported: true, blocked: true, cards: [] }) : scenario === "empty" ? ok({ supported: true, cards: [] }) : scenario === "unsupported" ? ok({ supported: false, cards: [] }) : ok({ supported: true, cards }),
   preview: async () => fail("failed", "No preview in the test page"),
   probe: async ({ url }) => {
     const c = cards.find((x) => x.url === url);
-    await delay(c.id === "c1" ? 700 : 300);
+    await delay(storeScene ? 120 : c.id === "c1" ? 700 : 300);
     if (c.id === "c3") return fail("drm", "This video is copy protected (DRM). All Vid Save cannot save it.");
     return ok(infos[c.id]);
   },
@@ -74,6 +101,16 @@ const handlers = {
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.4.4" }) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.5.0" }) },
   tabs: { query: async () => [{ id: 1 }] },
 };
+
+// Picture helper: ?open=quality | format | downloads | settings opens that part after the page has settled.
+const openWhat = new URLSearchParams(location.search).get("open");
+if (openWhat) setTimeout(() => {
+  const click = (sel) => document.querySelector(sel)?.click();
+  if (openWhat === "quality") click(".quality");
+  else if (openWhat === "format") click(".fmt");
+  else if (openWhat === "downloads") click("#tab-downloads");
+  else if (openWhat === "settings") click("#btn-settings");
+}, 900);

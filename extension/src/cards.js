@@ -1,5 +1,5 @@
 // Turns what the network watcher saw plus what the page scan found into the list the popup shows.
-import { classify, dedupeKey, isDrmSite, isHttp, isImageUrl, isPlayerChunk, pickTitle, playlistUrls, rankVideos, studioWatchUrl } from "./media.js";
+import { classify, dedupeKey, isDrmSite, isHttp, isImageUrl, isBlockedHere, isPlayerChunk, pickTitle, playlistUrls, rankVideos, studioWatchUrl } from "./media.js";
 
 function sameOrigin(a, b) {
   try { return new URL(a).origin === new URL(b).origin; } catch { return true; }
@@ -103,5 +103,7 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
     // Videos the page scan never matched stay "main": we know nothing against them.
     role: i.role || "main",
   }));
-  return [...cards.filter((c) => c.role === "main"), ...cards.filter((c) => c.role === "minor")];
+  // The store edition leaves YouTube out entirely (the store forbids YouTube downloads): no card, whatever way it came in.
+  const allowed = cards.filter((c) => !isBlockedHere(c.url) && !isBlockedHere(c.pageUrl));
+  return [...allowed.filter((c) => c.role === "main"), ...allowed.filter((c) => c.role === "minor")];
 }

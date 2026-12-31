@@ -2,6 +2,7 @@
 import { h, icon, send, toast } from "./dom.js";
 import { dropdown } from "./menu.js";
 import { ABOUT } from "../src/about.js";
+import { EDITION } from "../src/edition.js";
 
 const QUALITY = [[1080, "1080p (recommended)"], [720, "720p"], [480, "480p"], [360, "360p"], [2160, "4K (2160p)"], [1440, "1440p"], [0, "Highest available"]];
 const FORMAT = [["auto", "Same as the website (recommended)"], ["video", "Video (MP4)"], ["mkv", "Video (MKV)"], ["mp3", "Audio (MP3)"], ["m4a", "Audio (M4A)"]];
@@ -44,7 +45,7 @@ export async function renderSettings(root, settings, { onChange }) {
       h("div", { class: "field" }, h("label", { for: "set-format", text: "Default format" }), select("set-format", FORMAT, s.format, "format", false, "Default format")),
       check("set-site", "A folder for each site", "Puts videos in a sub folder named after the site.", "bySite"),
       check("set-badge", "Show a number on the toolbar icon", "Counts the videos found on the open page.", "badge"),
-      check("set-yt", "Use my Chrome sign-in for YouTube", "Off by default. YouTube sometimes asks this Mac to prove it is not a robot. With this on, YouTube addresses (and no other site) use the YouTube sign-in already in your Chrome, so that check passes. Your sign-in never leaves this Mac. macOS may ask once to allow it.", "ytCookies")),
+      ...(EDITION.store ? [] : [check("set-yt", "Use my Chrome sign-in for YouTube", "Off by default. YouTube sometimes asks this Mac to prove it is not a robot. With this on, YouTube addresses (and no other site) use the YouTube sign-in already in your Chrome, so that check passes. Your sign-in never leaves this Mac. macOS may ask once to allow it.", "ytCookies")])),
     h("div", { class: "card stacked" },
       h("div", { class: "field" }, h("span", { class: "lbl", text: "Helper program" }), status),
       h("div", { class: "field" }, h("span", { class: "lbl", text: "What this extension can do" }),

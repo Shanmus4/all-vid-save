@@ -2,6 +2,15 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.5.0
+
+- New: a Chrome Web Store edition. `node tools/build-store.mjs` packs it. It is the same code with YouTube left out (no cards, no lookups, no saves, and the YouTube sign-in switch is hidden), because the store does not allow YouTube downloads. The GitHub edition is unchanged; `extension/src/edition.js` holds the one switch and the repository always keeps the GitHub value.
+- The store zip also drops the development `key` line from the manifest. A second zip holds the helper for people who install from the store.
+- The 128 px icon now follows the store rule: a 96 px drawing with a 16 px clear edge.
+- The helper installer accepts several extension IDs (one per line in `helper/extension_id.txt`), so the GitHub copy and the store copy can both use it.
+- Docs: a user guide in README, a privacy policy (PRIVACY.md), store listing text and a step by step publish guide in `store/`, and store pictures (4 screenshots, small and marquee tiles) drawn from invented clips.
+- On YouTube pages the store edition says plainly that YouTube is not supported.
+
 ## 0.4.4
 
 - The default format now follows the quality on screen, not the whole video. It is the format that needs the least work at that quality (original, then repacked, then converted). For a YouTube video that means MP4 (original) at 1080p and below, and MKV (repacked) at 1440p and 2160p, because YouTube serves those in WebM and neither MP4 nor MKV can be the site's own file there. Change the quality and the "Default" format moves with it. This replaces the whole-video rule of 0.4.2.

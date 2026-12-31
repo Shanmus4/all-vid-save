@@ -1,3 +1,3 @@
 """All Vid Save helper: a small program Chrome starts to run yt-dlp and ffmpeg."""
 
-VERSION = "0.4.4"
+VERSION = "0.5.0"
