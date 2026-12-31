@@ -154,37 +154,47 @@ class PlaylistAndFormatTests(unittest.TestCase):
         h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
         self.assertEqual((h["sizes"]["video"], h["sizes"]["mkv"], h["estMkv"]), (1100, 550, True))
 
-    def test_converted_mkv_is_flagged_and_download_size_is_kept(self):
-        fmts = [{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000}, {"vcodec": "none", "acodec": "mp4a", "filesize": 100}]
-        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
-        self.assertTrue(h["convMkv"])
+    def _h(self, fmts, **kw):
+        return y.summarize_info(dict({"title": "t", "duration": 10, "formats": fmts}, **kw))["heights"][0]
+
+    def test_h264_site_mkv_is_recoded_and_download_size_is_kept(self):
+        h = self._h([{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000, "ext": "mp4"}, {"vcodec": "none", "acodec": "mp4a", "filesize": 100, "ext": "m4a"}])
+        self.assertEqual(h["kinds"], {"video": "original", "mkv": "recode"})
         self.assertEqual(h["dl"]["mkv"], 1100)  # the progress line counts what comes down, not the converted size
-        fmts[0]["vcodec"] = "vp09.00"
-        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
-        self.assertFalse(h["convMkv"])
+        self.assertEqual(h["sizes"]["mkv"], 550)
+
+    def test_youtube_like_site_mp4_is_original_and_mkv_is_only_rewrapped(self):
+        fmts = [{"vcodec": "avc1.64", "acodec": "none", "height": 1080, "filesize": 1000, "ext": "mp4"},
+                {"vcodec": "vp09.00", "acodec": "none", "height": 1080, "filesize": 800, "ext": "webm"},
+                {"vcodec": "none", "acodec": "mp4a.40", "filesize": 100, "ext": "m4a"}, {"vcodec": "none", "acodec": "opus", "filesize": 90, "ext": "webm"}]
+        h = self._h(fmts)
+        self.assertEqual(h["kinds"]["video"], "original")
+        self.assertEqual(h["kinds"]["mkv"], "remux")  # VP9 in a new wrapper: same picture, nothing re-encoded
+        self.assertEqual(h["sizes"]["mkv"], 900)
+
+    def test_only_vp9_site_mp4_is_recoded_and_bigger(self):
+        h = self._h([{"vcodec": "vp09.00", "acodec": "none", "height": 1080, "filesize": 1000, "ext": "webm"}, {"vcodec": "none", "acodec": "opus", "filesize": 100, "ext": "webm"}])
+        self.assertEqual(h["kinds"]["video"], "recode")
+        self.assertEqual((h["dl"]["video"], h["sizes"]["video"], h["est"]), (1100, 1650, True))
+
+    def test_mp4_with_opus_sound_only_is_recoded(self):
+        h = self._h([{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000, "ext": "mp4"}, {"vcodec": "none", "acodec": "opus", "filesize": 100, "ext": "webm"}])
+        self.assertEqual(h["kinds"]["video"], "recode")
+        self.assertEqual(h["sizes"]["video"], 1100)  # video untouched, so no size guess
+
+    def test_site_with_its_own_mkv_is_original(self):
+        h = self._h([{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000, "ext": "mkv"},
+                     {"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 900, "ext": "mp4"}, {"vcodec": "none", "acodec": "mp4a", "filesize": 100}])
+        self.assertEqual(h["kinds"], {"video": "original", "mkv": "original"})
+        self.assertEqual(h["sizes"]["mkv"], 1100)  # its own size, no halving guess
+
+    def test_audio_kinds(self):
+        s = y.summarize_info({"title": "t", "duration": 10, "formats": [{"vcodec": "none", "acodec": "mp4a", "ext": "m4a", "abr": 128, "filesize": 5}]})
+        self.assertEqual(s["audio_kinds"], {"m4a": "original", "mp3": "recode"})
 
     def test_guessed_total_is_marked(self):
         self.assertTrue(y.parse_progress("AVSP|10|NA|500|NA|NA")["est"])
         self.assertNotIn("est", y.parse_progress("AVSP|1000|4000|NA|250.5|12"))
-
-    def test_site_with_its_own_mkv_is_not_converted(self):
-        fmts = [{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000, "ext": "mkv"},
-                {"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 900, "ext": "mp4"},
-                {"vcodec": "none", "acodec": "mp4a", "filesize": 100}]
-        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
-        self.assertTrue(h["nativeMkv"])
-        self.assertFalse(h["convMkv"])
-        self.assertEqual(h["sizes"]["mkv"], 1100)  # its own size, no halving guess
-        self.assertFalse(h["convMp4"])             # H.264 exists for MP4
-
-    def test_mp4_from_a_site_without_h264_is_marked_converted_and_bigger(self):
-        fmts = [{"vcodec": "vp09.00", "acodec": "none", "height": 1080, "filesize": 1000, "ext": "webm"}, {"vcodec": "none", "acodec": "opus", "filesize": 100}]
-        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
-        self.assertTrue(h["convMp4"])
-        self.assertEqual(h["dl"]["video"], 1100)           # what comes down
-        self.assertEqual(h["sizes"]["video"], 1650)        # what is saved: a guess
-        self.assertTrue(h["est"])
-        self.assertFalse(h["convMkv"] and h["nativeMkv"])
 
     def test_native_mkv_is_asked_for_first(self):
         self.assertTrue(y.format_selector("mkv", 720, True).startswith("bv*[ext=mkv][height<=720]+ba/b[ext=mkv]"))

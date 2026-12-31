@@ -241,3 +241,25 @@ export function formatDuration(sec) {
 export function isScannablePage(url) {
   return isHttp(url);
 }
+
+
+/** What the saved file is, next to what the site serves. One place for the words, used on the cards and in Downloads.
+ *  original: the file as the site serves it. repacked: same picture and sound in another wrapper (instant, nothing lost).
+ *  converted: picture or sound re-encoded (takes time, changes the size). */
+export const KIND_WORD = Object.freeze({ original: "original", remux: "repacked", recode: "converted" });
+export const kindWord = (kind) => KIND_WORD[kind] || "";
+/** The kind of one saved format at one quality, from a lookup result. */
+export function kindOf(info, height, mode) {
+  if (mode === "mp3" || mode === "m4a") return info?.audio_kinds?.[mode] || null;
+  const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
+  return q?.kinds?.[mode] || null;
+}
+/** The default format "same as the website": the video format the site serves as it is. MP4 when unsure. */
+export function siteFormat(info, height) {
+  const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
+  if (!q?.kinds) return "video";
+  if (q.kinds.video === "original") return "video";
+  if (q.kinds.mkv === "original") return "mkv";
+  if (q.kinds.video === "remux") return "video";
+  return q.kinds.mkv === "remux" ? "mkv" : "video";
+}

@@ -3,7 +3,7 @@
 // pinned), so a speed of "9.9 MB/s" turning into "13.0 MB/s" moves nothing.
 // A playlist card shows the whole list's bar and one row per video (state, size, skip or try again).
 import { h, button, emptyState, icon, send, toast } from "./dom.js";
-import { formatBytes, formatDuration } from "../src/media.js";
+import { formatBytes, formatDuration, kindWord } from "../src/media.js";
 import { fraction, overall, playlistSizes, formatSpeed, formatEta, FINISHED } from "../src/jobs-model.js";
 import { pulse } from "./motion.js";
 
@@ -13,7 +13,8 @@ function modeText(j) {
   const kind = j.mode === "video" ? "MP4" : j.mode.toUpperCase();
   const isVideo = j.mode === "video" || j.mode === "mkv";
   const label = isVideo ? [kind, j.height ? j.height + "p" : ""].filter(Boolean).join(" ") : kind;
-  return j.convert ? label + " (converted)" : label; // the site does not serve this format: it is converted after the download, and says so for good
+  const word = kindWord(j.kind); // original, repacked or converted: said for good, also after the file is saved
+  return word ? `${label} (${word})` : label;
 }
 
 const videos = (n) => `${n} video${n === 1 ? "" : "s"}`;

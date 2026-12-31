@@ -9,7 +9,7 @@ A personal Chrome extension that lists the videos on the page you are viewing an
 ## What it does
 - Shows one card per video on the open page, the main video first. Small side or preview videos sit in a closed group below.
 - A small tag on each card says how the video is delivered: HLS, DASH, MP4, WEBM, MP3, HTML5 (a player on the page) or EMBED (a player in a frame).
-- Formats: MP4, MKV, MP3, M4A. Every quality the video offers is listed, with its size. MKV: if the site has its own MKV it is saved as it is; if not, an H.264 video is converted to the smaller HEVC. MP4: if the site has no H.264 video, it is converted to H.264 so it plays everywhere (the file gets bigger). Where a conversion happens the card says "converted".
+- Formats: MP4, MKV, MP3, M4A. The default is "Same as the website": the card picks the format the site serves as it is (you can change it in Settings). Every quality is listed with its size and one word that says what you get: **original** (the file as the site serves it), **repacked** (same picture and sound in a new wrapper, nothing re-encoded) or **converted** (re-encoded, which takes time and changes the size: H.264 saved as MKV becomes the smaller HEVC; a site with no H.264 saved as MP4 becomes H.264, which is bigger). The Downloads list keeps that word.
 - Playlists: a playlist address shows a playlist card. "Save all" saves up to 200 items into one numbered folder.
 - Hover a card to see a 5 second silent preview of its thumbnail. Reload looks at the page again.
 - Files are named after the video's title.

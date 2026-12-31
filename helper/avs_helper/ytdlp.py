@@ -189,15 +189,26 @@ def _is_plain_h264(f):
 
 
 _MP4_CODECS = ("avc1", "h264", "mp4v")
+_MP4_SOUND = ("mp4a", "aac", "mp3")
+
+
+def _has_mp4_sound(audio, video):
+    """MP4 keeps AAC or MP3 sound as it is; anything else (opus) is re-encoded. Unknown sound counts as fine."""
+    own = str(video.get("acodec") or "").lower()
+    if own not in ("", "none"):
+        return own.startswith(_MP4_SOUND)
+    if not audio:
+        return True
+    return any(str(f.get("acodec") or "").lower().startswith(_MP4_SOUND) for f in audio)
 _MKV_CODECS = ("av01", "vp9", "vp09", "hev1", "hvc1", "h265", "avc1", "h264")  # the order yt-dlp prefers
 
 
-def _best(formats, order):
-    """The format with the best codec by `order` (first listed wins); biggest bitrate among equals."""
+def _best(formats, order, ext=()):
+    """The format with the best codec by `order` (first listed wins); a wrapper in `ext` next; biggest bitrate after."""
     def rank(f):
         c = str(f.get("vcodec") or "").lower()
         place = next((i for i, name in enumerate(order) if c.startswith(name)), len(order))
-        return (place, -(f.get("tbr") or 0), -(f.get("filesize") or f.get("filesize_approx") or 0))
+        return (place, 0 if str(f.get("ext") or "").lower() in ext else 1, -(f.get("tbr") or 0), -(f.get("filesize") or f.get("filesize_approx") or 0))
     return min(formats, key=rank) if formats else None
 
 
@@ -243,27 +254,42 @@ def summarize_info(info):
     heights = []
     for h in sorted(by_height, reverse=True)[:30]:
         # MP4 mode prefers H.264 (plays everywhere); MKV mode takes the site's own MKV if it has one, else its best codec.
+        # kind says what the saved file is, next to what the site serves: "original" (the file as served),
+        # "remux" (same picture and sound in a new wrapper, instant) or "recode" (picture or sound re-encoded).
         pool = by_height[h]
-        mp4_pick = _best(pool, _MP4_CODECS)
+        mp4_pick = _best(pool, _MP4_CODECS, ("mp4", "m4v"))
         mp4, e1 = _size_of(mp4_pick, audio_size, duration)
         own_mkv = [f for f in pool if str(f.get("ext") or "").lower() == "mkv"]
         native = bool(own_mkv)
         pick = _best(own_mkv, _MKV_CODECS) if native else _best(pool, _MKV_CODECS)
         mkv, e2 = _size_of(pick, audio_size, duration)
-        dl_mkv, dl_est = mkv, e2  # what comes down before any conversion: the progress line counts towards this
-        if mkv and not native and _is_plain_h264(pick):  # no MKV on the site: it is converted to HEVC, roughly half the size
-            mkv, e2 = int(mkv * SHRINK_GUESS), True
-        # "converted" = what is saved is not the file the site serves (other container, or other codec)
-        conv_mp4 = bool(mp4_pick) and not _is_plain_h264(mp4_pick)  # no H.264 stream at this height: it is re-encoded for MP4
-        dl_mp4, dl_mp4_est = mp4, e1
-        if mp4 and conv_mp4:
-            mp4, e1 = int(mp4 * MP4_GROW_GUESS), True
+        dl_mp4, dl_mp4_est, dl_mkv, dl_est = mp4, e1, mkv, e2  # what comes down before any conversion: the progress line counts towards this
+        if not mp4_pick:
+            mp4_kind = None
+        elif not _is_plain_h264(mp4_pick) or not _has_mp4_sound(audio, mp4_pick):
+            mp4_kind = "recode"
+            if mp4 and not _is_plain_h264(mp4_pick):
+                mp4, e1 = int(mp4 * MP4_GROW_GUESS), True  # VP9 or AV1 turned into H.264 is bigger; a guess
+        else:
+            mp4_kind = "original" if str(mp4_pick.get("ext") or "").lower() in ("mp4", "m4v", "") else "remux"
+        if not pick:
+            mkv_kind = None
+        elif native:
+            mkv_kind = "original"
+        elif _is_plain_h264(pick):
+            mkv_kind = "recode"  # shrunk to HEVC after the download
+            if mkv:
+                mkv, e2 = int(mkv * SHRINK_GUESS), True
+        else:
+            mkv_kind = "remux"   # VP9, AV1 or HEVC: only the wrapper changes
         heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "dl": {"video": dl_mp4, "mkv": dl_mkv},
                         "dlEst": {"video": bool(dl_mp4 and dl_mp4_est), "mkv": bool(dl_mkv and dl_est)}, "est": bool(mp4 and e1), "estMkv": bool(mkv and e2),
-                        "nativeMkv": native, "convMkv": bool(mkv) and not native and _is_plain_h264(pick),
-                        "convMp4": bool(mp4) and conv_mp4})
+                        "kinds": {"video": mp4_kind, "mkv": mkv_kind}})
     # a rough size for sound only: the best sound stream as it is, or about 245 kbit/s for MP3 (quality 0)
     audio_sizes = {"m4a": audio_size or None, "mp3": int(duration * 245000 / 8) if duration else None}
+    best_audio = max(audio, key=lambda f: f.get("abr") or f.get("tbr") or 0, default=None)
+    audio_kinds = {"m4a": ("original" if str(best_audio.get("ext") or "").lower() in ("m4a", "mp4") else "recode") if best_audio else None,
+                   "mp3": "recode" if (audio or video) else None}
     return {
         "title": str(info.get("title") or info.get("id") or "video")[:200],
         "duration": info.get("duration") if isinstance(info.get("duration"), (int, float)) else None,
@@ -274,6 +300,7 @@ def summarize_info(info):
         "drm": drm,
         "heights": heights,
         "audio_sizes": audio_sizes,
+        "audio_kinds": audio_kinds,
         "has_video": bool(video),
         "has_audio": (True if audio or any(f.get("acodec") not in (None, "none") for f in video)
                       else (None if any(f.get("acodec") is None for f in formats) else False)),

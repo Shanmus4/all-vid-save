@@ -4,7 +4,7 @@ import { dropdown } from "./menu.js";
 import { ABOUT } from "../src/about.js";
 
 const QUALITY = [[1080, "1080p (recommended)"], [720, "720p"], [480, "480p"], [360, "360p"], [2160, "4K (2160p)"], [1440, "1440p"], [0, "Highest available"]];
-const FORMAT = [["video", "Video (MP4)"], ["mkv", "Video (MKV)"], ["mp3", "Audio (MP3)"], ["m4a", "Audio (M4A)"]];
+const FORMAT = [["auto", "Same as the website (recommended)"], ["video", "Video (MP4)"], ["mkv", "Video (MKV)"], ["mp3", "Audio (MP3)"], ["m4a", "Audio (M4A)"]];
 
 export async function renderSettings(root, settings, { onChange }) {
   let s = { ...settings };

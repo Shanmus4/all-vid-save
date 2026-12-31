@@ -1,6 +1,6 @@
 // "This page" tab: one card per video found on the open page.
 import { h, button, emptyState, icon, send, toast } from "./dom.js";
-import { formatBytes, formatDuration, isHttp, betterTitle, tagOf } from "../src/media.js";
+import { formatBytes, formatDuration, isHttp, betterTitle, tagOf, kindOf, kindWord, siteFormat } from "../src/media.js";
 import { pickHeight } from "../src/settings.js";
 import { createQueue } from "../src/queue.js";
 import { attachPreview } from "./preview.js";
@@ -24,24 +24,23 @@ const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.
 const SAVING_LABEL = { queued: "Waiting", running: "Saving", converting: "Converting", paused: "Paused" };
 
 // Size of what will be saved, for the chosen format and quality. A leading "~" marks a guess from bitrate and length.
-// "converted" when what is saved is not the file the site serves (MKV from an H.264 site, MP4 from a VP9 or AV1 site).
-const isConverted = (q, mode) => (mode === "mkv" ? q?.convMkv : mode === "video" ? q?.convMp4 : false);
-
 function sizeFor({ card, info, mode, height }) {
   if (info?.playlist) return "";
   const video = VIDEO_MODES.includes(mode);
+  const word = kindWord(kindOf(info, height, mode));
+  const tail = word ? " · " + word : ""; // every size says what it is: original, repacked or converted
   if (video) {
     const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
     const n = q?.sizes?.[mode] ?? q?.size ?? card.size;
-    const conv = isConverted(q, mode) ? " · converted" : "";
-    return n ? ((mode === "mkv" ? q?.estMkv : q?.est) ? "~" : "") + formatBytes(n) + conv : "";
+    return n ? ((mode === "mkv" ? q?.estMkv : q?.est) ? "~" : "") + formatBytes(n) + tail : "";
   }
   const n = info?.audio_sizes?.[mode];
-  return n ? (mode === "mp3" ? "~" : "") + formatBytes(n) : "";
+  return n ? (mode === "mp3" ? "~" : "") + formatBytes(n) + tail : "";
 }
 
 export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
-  const state = { card, info: null, err: null, mode: settings.format, height: null, busy: false, job: null };
+  // "auto" = the format the website itself serves. It is worked out once the lookup answers; until then MP4 shows.
+  const state = { card, info: null, err: null, mode: settings.format === "auto" ? "video" : settings.format, auto: settings.format === "auto", height: null, busy: false, job: null };
   const pic = h("div", { class: "pic" }, icon("film"));
   const dur = h("span", { class: "dur", hidden: true });
   const hint = h("span", { class: "hint", "aria-hidden": "true" });
@@ -102,6 +101,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     dur.textContent = seconds;
     dur.hidden = !seconds;
     if (info?.heights?.length && state.height == null) state.height = pickHeight(info.heights, settings.quality); // before the size is read
+    if (state.auto && info && !state.err) { state.auto = false; if (info.heights?.length) state.mode = siteFormat(info, state.height); } // once
     const bytes = isList ? (info?.total_duration ? formatDuration(info.total_duration) + " in all" : "") : sizeFor(state);
     tag.textContent = tagOf({ kind: c.kind, url: c.url, mime: c.mime, embed: c.embed, info });
     tag.dataset.tag = tag.textContent.toLowerCase();
@@ -128,7 +128,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     if (audioOnly && VIDEO_MODES.includes(state.mode)) state.mode = "mp3";
     if (noAudio && !VIDEO_MODES.includes(state.mode)) state.mode = "video";
 
-    const fmt = dropdown({ cls: "fmt", label: "Save as", value: state.mode, onChange: (v) => { state.mode = v; draw(); },
+    const fmt = dropdown({ cls: "fmt", label: "Save as", value: state.mode, onChange: (v) => { state.mode = v; state.auto = false; draw(); },
       options: FORMATS.map(([value, label]) => ({ value, label,
         disabled: (VIDEO_MODES.includes(value) && audioOnly) || (!VIDEO_MODES.includes(value) && noAudio) })) });
     controls.append(fmt.el);
@@ -158,7 +158,8 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     return dropdown({ cls: "quality", label: "Quality", value: state.height,
       options: hs.map((q) => {
         const n = q.sizes?.[state.mode] ?? q.size;
-        return { value: q.h, label: q.h + "p", hint: n ? ((state.mode === "mkv" ? q.estMkv : q.est) ? "~" : "") + formatBytes(n) + (isConverted(q, state.mode) ? "\nconverted" : "") : "" };
+        const word = kindWord(q.kinds?.[state.mode]);
+        return { value: q.h, label: q.h + "p", hint: n ? ((state.mode === "mkv" ? q.estMkv : q.est) ? "~" : "") + formatBytes(n) + (word ? "\n" + word : "") : "" };
       }),
       onChange: (v) => { state.height = Number(v); draw(); } }).el;
   }

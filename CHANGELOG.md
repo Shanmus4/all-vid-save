@@ -2,6 +2,13 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.4.1
+
+- The default format is now "Same as the website". Each card works out which format the site serves as it is (for YouTube that is MP4) and starts there. Old settings that still hold the previous default move to this one; a format you pick yourself is kept.
+- Every size, in the card, the quality list and Downloads, now carries one word: **original** (the file as the site serves it), **repacked** (same picture and sound in a new wrapper, such as YouTube's VP9 saved as MKV) or **converted** (re-encoded). Before, "original" was never said, so two lists with no note could not be told apart.
+- MP4 whose sound is not AAC or MP3 (for example Opus) is now marked converted too, because the sound is re-encoded.
+- MP3 is always shown as converted; M4A as original when the site's sound is already M4A.
+
 ## 0.4.0
 
 - MKV and MP4 now follow what the site really serves. A site's own MKV is saved as it is. With no MKV, an H.264 video is converted to the smaller HEVC. For MP4, a site with no H.264 video is converted to H.264 and AAC so it plays everywhere (the file gets bigger, and the size shown is a guess marked "~"). Where a conversion happens the card says "converted", the Downloads line says "(converted)", and the step after the download says "Converting to MP4" or "Converting to MKV".

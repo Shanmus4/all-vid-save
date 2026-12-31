@@ -2,7 +2,7 @@
 import { startJob, cancelJob, pauseJob, resumeJob, itemJob, onHelperMessage, openPath } from "./helper.js";
 import { newJob, itemsFrom, findDuplicate, applyMessage, trim, markInterrupted, FINISHED } from "./jobs-model.js";
 import { loadSettings, pickHeight } from "./settings.js";
-import { isHttp } from "./media.js";
+import { isHttp, kindOf } from "./media.js";
 
 const VIDEO_MODES = ["video", "mkv"];
 const MODES = [...VIDEO_MODES, "mp3", "m4a"];
@@ -77,9 +77,10 @@ export async function download({ item, mode, height, info, playlist, items }) {
   job.expected = (VIDEO_MODES.includes(mode) ? q?.sizes?.[mode] ?? q?.size : info?.audio_sizes?.[mode]) || null; // for the card while nothing has downloaded yet
   job.expectedDl = (!playlist && VIDEO_MODES.includes(mode) ? q?.dl?.[mode] : null) || null; // what is downloaded, before any conversion
   job.expectedDlEst = !!q?.dlEst?.[mode];
-  job.convert = mode === "mkv" ? !!q?.convMkv : mode === "video" ? !!q?.convMp4 : false;
-  job.nativeMkv = mode === "mkv" && !!q?.nativeMkv; // the site has its own MKV: that file is saved as it is
-  if (job.convert && job.expectedDl) job.expected = job.expectedDl; // while it downloads the card counts what is really coming down // the site has no MKV of its own: it is saved as MP4-style video and then converted
+  job.kind = kindOf(info, h, mode); // original | remux | recode: what the saved file is next to what the site serves
+  job.convert = job.kind === "recode";
+  job.nativeMkv = mode === "mkv" && job.kind === "original"; // the site has its own MKV: that file is saved as it is
+  if (job.convert && job.expectedDl) job.expected = job.expectedDl; // while it downloads the card counts what is really coming down
   jobs.unshift(job);
   launch(job, settings);
   await flush();

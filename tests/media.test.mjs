@@ -125,7 +125,10 @@ test("settings are cleaned", () => {
   assert.equal(s.folder, "My Vids");
   assert.ok(!/[\/\\:]/.test(s.folder) && !s.folder.startsWith("."));
   assert.equal(s.quality, 1080);
-  assert.equal(s.format, "video");
+  assert.equal(s.format, "auto"); // junk falls back to the default
+  assert.equal(cleanSettings({ format: "video" }).format, "auto"); // old default becomes "same as the website"
+  assert.equal(cleanSettings({ format: "video", v: 2 }).format, "video"); // a choice made now is kept
+  assert.equal(cleanSettings({ format: "mkv" }).format, "mkv");
   assert.equal(s.bySite, true);
   assert.equal(s.badge, false);
   assert.equal(s.ytCookies, true);
@@ -205,4 +208,18 @@ test("classify: smooth streaming and f4m manifests are listed", () => {
 test("isDrmSite knows the locked streaming sites and nothing else", () => {
   for (const u of ["https://www.netflix.com/watch/1", "https://www.disneyplus.com/video/x", "https://www.primevideo.com/detail/x", "https://tv.apple.com/show/x", "https://open.spotify.com/track/x", "https://www.netflix.co.uk/x"]) assert.equal(m.isDrmSite(u), true, u);
   for (const u of ["https://example.org/watch", "https://notnetflix.example.com/a", "https://vimeo.com/1", "https://example.com/netflix.com/x", "bad"]) assert.equal(m.isDrmSite(u), false, u);
+});
+
+test("what the saved file is: words and the default format follow the site", async () => {
+  const { kindWord, kindOf, siteFormat } = await import("../extension/src/media.js");
+  assert.deepEqual(["original", "remux", "recode", null].map(kindWord), ["original", "repacked", "converted", ""]);
+  const yt = { heights: [{ h: 1080, kinds: { video: "original", mkv: "remux" } }], audio_kinds: { m4a: "original", mp3: "recode" } };
+  assert.equal(kindOf(yt, 1080, "video"), "original");
+  assert.equal(kindOf(yt, 1080, "mkv"), "remux");
+  assert.equal(kindOf(yt, 1080, "mp3"), "recode");
+  assert.equal(siteFormat(yt, 1080), "video");
+  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "original" } }] }, 720), "mkv");
+  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "remux" } }] }, 720), "mkv");
+  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "recode" } }] }, 720), "video");
+  assert.equal(siteFormat(null, 720), "video");
 });

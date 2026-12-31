@@ -3,12 +3,13 @@ export const DEFAULTS = Object.freeze({
   folder: "AllVidSave",   // inside Downloads
   bySite: true,           // put each site in its own sub folder
   quality: 1080,          // 1080 | 720 | 480 | 360 | 0 (0 = highest available)
-  format: "video",        // video (mp4) | mkv | mp3 | m4a
+  format: "auto",         // auto (the format the website serves) | video (mp4) | mkv | mp3 | m4a
   badge: true,            // number on the toolbar icon
+  v: 2,                   // settings version. 2: the default format became "auto"
   ytCookies: false,       // let yt-dlp use Chrome's YouTube sign-in, for YouTube addresses only (off unless the owner opts in)
 });
 const QUALITIES = [0, 2160, 1440, 1080, 720, 480, 360];
-const FORMATS = ["video", "mkv", "mp3", "m4a"];
+const FORMATS = ["auto", "video", "mkv", "mp3", "m4a"];
 
 export function cleanSettings(raw) {
   const s = { ...DEFAULTS };
@@ -20,6 +21,7 @@ export function cleanSettings(raw) {
   if (typeof raw.bySite === "boolean") s.bySite = raw.bySite;
   if (QUALITIES.includes(raw.quality)) s.quality = raw.quality;
   if (FORMATS.includes(raw.format)) s.format = raw.format;
+  if (raw.v !== 2 && raw.format === "video") s.format = "auto"; // saved before "auto" existed: "video" was only the old default
   if (typeof raw.badge === "boolean") s.badge = raw.badge;
   if (typeof raw.ytCookies === "boolean") s.ytCookies = raw.ytCookies;
   return s;
