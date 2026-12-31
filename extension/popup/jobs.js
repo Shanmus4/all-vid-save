@@ -35,6 +35,7 @@ export function jobCard(j, refresh) {
 
   function draw(job) {
     j = job;
+    root.dataset.state = j.state;
     const f = fraction(j);
     meta.textContent = line(j);
     meta.className = "meta" + (j.state === "error" ? " err" : j.state === "done" ? " ok" : "");

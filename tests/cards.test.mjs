@@ -102,3 +102,44 @@ test("a main blob video makes the page card, a small blob does not", () => {
   assert.equal(cards.length, 1);
   assert.equal(cards[0].role, "main");
 });
+
+// ---- thumbnails (T17): every source of a picture, in order -------------------------------------
+const DATA = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+const vid = (extra = {}) => ({ src: "https://example.org/a.mp4", width: 640, height: 360, area: 230400, duration: 42, poster: "", ...extra });
+
+test("thumbnail: the page's own poster wins over a grabbed frame", () => {
+  const [c] = buildCards({ netItems: [net("https://example.org/a.mp4")], scans: [{ result: [vid({ poster: "https://example.org/p.jpg", frame: DATA })] }], pageUrl, pageTitle: "P" });
+  assert.equal(c.poster, "https://example.org/p.jpg");
+});
+
+test("thumbnail: with no poster, a grabbed frame is used", () => {
+  const [c] = buildCards({ netItems: [net("https://example.org/a.mp4")], scans: [{ result: [vid({ frame: DATA })] }], pageUrl, pageTitle: "P" });
+  assert.equal(c.poster, DATA);
+});
+
+test("thumbnail: a hidden-address video (shadow player) gives its frame to the one bare card (the Reddit case)", () => {
+  const [c] = buildCards({ netItems: [net("https://v.example.net/clip.mp4")], scans: [{ result: [{ src: "", blob: true, width: 640, height: 360, area: 230400, duration: 20, poster: "", frame: DATA, frameUrl: pageUrl }] }], pageUrl, pageTitle: "P" });
+  assert.equal(c.poster, DATA);
+});
+
+test("thumbnail: with no poster and no frame, the page's shared picture fills the one main card", () => {
+  const [c] = buildCards({ netItems: [net("https://v.example.net/clip.mp4")], scans: [{ result: [vid({ src: "", blob: true, pageImage: "https://example.org/og.jpg", frameUrl: pageUrl })] }], pageUrl, pageTitle: "P" });
+  assert.equal(c.poster, "https://example.org/og.jpg");
+});
+
+test("thumbnail: the page picture is not stuck on every card when several videos exist", () => {
+  const cards = buildCards({ netItems: [net("https://example.org/a.mp4"), net("https://example.org/b.mp4")],
+    scans: [{ result: [vid({ pageImage: "https://example.org/og.jpg" }), vid({ src: "https://example.org/b.mp4", pageImage: "https://example.org/og.jpg" })] }], pageUrl, pageTitle: "P" });
+  assert.ok(cards.every((c) => c.poster === null));
+});
+
+test("thumbnail: script or odd addresses are never accepted as a picture", () => {
+  const [c] = buildCards({ netItems: [net("https://example.org/a.mp4")], scans: [{ result: [vid({ poster: "javascript:alert(1)", frame: "data:text/html;base64,AAAA" })] }], pageUrl, pageTitle: "P" });
+  assert.equal(c.poster, null);
+});
+
+test("thumbnail: the Reddit case, a file seen only by the network gets the frame of the lone hidden player", () => {
+  const cards = buildCards({ netItems: [net("https://v.example.net/clip.mp4", { duration: null })],
+    scans: [{ result: [{ src: "", blob: true, width: 640, height: 360, area: 230400, duration: 20, poster: "", frame: DATA, frameUrl: pageUrl }] }], pageUrl, pageTitle: "P" });
+  assert.ok(cards.length >= 1 && cards.every((c) => c.poster === DATA));
+});

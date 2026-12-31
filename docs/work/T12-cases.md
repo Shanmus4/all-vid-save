@@ -47,3 +47,8 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 - "Small" if weight is under a quarter of the biggest, or under 160x90, or a muted looping preview that is not playing. Small ones go in a closed group "N small videos on this page".
 - One video alone, or no size info, stays main. Two similar sizes are both main.
 - Limit: a hidden (blob or protected) player has no size, so the page card rule applies. Nothing is deleted, only tucked away.
+
+## Thumbnails (2026-12-31, T16)
+Picture order for a card: the page's own poster, then a still grabbed from the playing video (only if the site allows it and the frame is not black), then a picture matched by video length from a player whose address is hidden, then the page's shared og:image when the page has exactly one video, then the first frame of a plain video file shown by the popup, then the helper's thumbnail, then the film icon.
+- Reddit keeps its player inside a shadow root; the scan now looks inside shadow roots.
+- Limits: cross site video can taint the canvas, so no still can be grabbed; streams cannot be shown as a first frame; a page with several videos and no posters shows the film icon rather than a wrong picture.

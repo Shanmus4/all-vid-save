@@ -1,6 +1,6 @@
 // "This page" tab: one card per video found on the open page.
 import { h, button, emptyState, icon, send, toast } from "./dom.js";
-import { formatBytes, formatDuration } from "../src/media.js";
+import { formatBytes, formatDuration, isHttp } from "../src/media.js";
 import { pickHeight } from "../src/settings.js";
 import { createQueue } from "../src/queue.js";
 
@@ -25,6 +25,16 @@ export function createCard(card, settings, onAdded) {
     thumb.style.backgroundImage = `url("${url.replace(/["\\\n\r()]/g, encodeURIComponent)}")`;
     thumb.replaceChildren();
   };
+  // Last resort when nothing gave a picture: show the first frame of the file itself. Plain files only
+  // (streams cannot be shown this way). If the site blocks it, the film icon stays.
+  const frameFromFile = (url) => {
+    if (thumb.dataset.src || thumb.dataset.file === url) return;
+    thumb.dataset.file = url;
+    const v = h("video", { muted: true, preload: "metadata", playsinline: true, "aria-hidden": "true", class: "thumb-video" });
+    v.muted = true;
+    v.addEventListener("loadeddata", () => thumb.replaceChildren(v), { once: true });
+    v.src = url + (url.includes("#") ? "" : "#t=0.5");
+  };
 
   function draw() {
     const { card: c, info } = state;
@@ -34,6 +44,7 @@ export function createCard(card, settings, onAdded) {
         : info?.is_live ? { code: "live", message: "This is a live stream. It can be saved after it ends." } : null);
     title.textContent = (info?.title && c.kind === "page" ? info.title : c.title) || "video";
     setThumb(c.poster || info?.thumbnail);
+    if (c.kind === "file" && isHttp(c.url) && !c.poster && !info?.thumbnail) frameFromFile(c.url);
     const dur = formatDuration(info?.duration ?? c.duration);
     const best = info?.heights?.[0];
     const size = formatBytes(c.size || best?.size);

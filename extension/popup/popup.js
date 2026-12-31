@@ -4,6 +4,7 @@ import { jobCard, jobsEmpty, clearButton } from "./jobs.js";
 import { renderSettings } from "./settings-panel.js";
 import { icon } from "./dom.js";
 import { FINISHED } from "../src/jobs-model.js";
+import { numerals } from "./numerals.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -11,9 +12,24 @@ const els = {
   panelVideos: $("panel-videos"), panelDownloads: $("panel-downloads"), panelSettings: $("panel-settings"),
   banner: $("banner"), videoList: $("video-list"), videoEmpty: $("video-empty"),
   minorBox: $("minor-box"), minorSum: $("minor-sum"), minorList: $("minor-list"),
+  hero: $("hero"), heroLabel: $("hero-label"), heroNum: $("hero-num"),
   jobList: $("job-list"), jobEmpty: $("job-empty"), settingsBtn: $("btn-settings"), tabs: $("tabs"),
 };
 els.settingsBtn.append(icon("sliders"));
+
+// The big number in the header: videos found on this page, or downloads running.
+const hero = { videos: 0, running: 0, shown: null };
+function paintHero() {
+  const downloads = view === "downloads";
+  const n = downloads ? hero.running : hero.videos;
+  const label = downloads ? (n === 1 ? "download\nrunning" : "downloads\nrunning") : (n === 1 ? "video on\nthis page" : "videos on\nthis page");
+  els.hero.dataset.view = view;
+  els.heroLabel.textContent = label.replace("\n", " ");
+  const key = view + ":" + n;
+  if (hero.shown === key) return;
+  hero.shown = key;
+  els.heroNum.replaceChildren(numerals(n));
+}
 
 let settings;
 let tabId = null;
@@ -29,6 +45,7 @@ function show(next) {
   els.panelDownloads.hidden = next !== "downloads";
   els.panelSettings.hidden = !isSet;
   els.tabs.hidden = isSet;
+  paintHero();
   els.tabs.style.setProperty("--i", next === "downloads" ? "1" : "0");
   els.settingsBtn.setAttribute("aria-pressed", String(isSet));
   for (const [tab, name] of [[els.tabVideos, "videos"], [els.tabDownloads, "downloads"]]) {
@@ -67,6 +84,8 @@ async function loadVideos() {
   const minors = res.cards.filter((c) => c.role === "minor").length;
   els.minorBox.hidden = !minors;
   els.minorSum.textContent = `${minors} small video${minors === 1 ? "" : "s"} on this page (side or preview)`;
+  hero.videos = res.cards.length;
+  paintHero();
   els.videoEmpty.replaceChildren();
   if (!res.cards.length) renderEmpty(els.videoEmpty, { supported: res.supported, onRescan: loadVideos });
 }
@@ -94,6 +113,8 @@ async function loadJobs() {
   let jobs = [];
   try { jobs = await send("jobs"); } catch (e) { toast(e.message); return; }
   const active = jobs.filter((j) => !FINISHED.has(j.state)).length;
+  hero.running = active;
+  paintHero();
   els.count.hidden = !active;
   els.count.textContent = String(active);
   const ids = new Set(jobs.map((j) => j.id));

@@ -23,6 +23,11 @@ export function extOf(url) {
   }
 }
 
+/** A picture the popup may show: a web address, or a small embedded jpeg/png/webp the page scan grabbed. */
+export function isImageUrl(url) {
+  return isHttp(url) || (typeof url === "string" && url.length < 80000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url));
+}
+
 export function isHttp(url) {
   return typeof url === "string" && /^https?:\/\//i.test(url) && url.length < 4000;
 }
