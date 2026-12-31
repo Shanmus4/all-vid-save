@@ -3,7 +3,7 @@ import subprocess
 import sys
 import threading
 
-from . import VERSION, framing, preview, tools, validate
+from . import VERSION, framing, preview, tools, validate, ytdlp
 from .jobs import Jobs
 
 
@@ -12,6 +12,22 @@ _PREVIEW_SLOT = threading.Semaphore(1)
 
 def _bad(send, req_id, message):
     send({"id": req_id, "type": "error", "code": "bad_request", "message": message})
+
+
+def _items(raw):
+    """[(number, title, address)] for a playlist, or None. Addresses are checked later, one at a time."""
+    if not isinstance(raw, list):
+        return None
+    out, seen = [], set()
+    for it in raw[:ytdlp.PLAYLIST_MAX]:
+        if not isinstance(it, dict) or not isinstance(it.get("u"), str) or len(it["u"]) > 2000:
+            continue
+        n = it.get("i")
+        if not isinstance(n, int) or isinstance(n, bool) or not 0 < n < 100000 or n in seen:
+            continue
+        seen.add(n)
+        out.append((n, str(it.get("t") or "")[:200], it["u"]))
+    return out or None
 
 
 def handle(msg, send, jobs):
@@ -47,7 +63,16 @@ def handle(msg, send, jobs):
                     str(msg.get("folder") or validate.DEFAULT_FOLDER)[:100],
                     str(msg.get("site") or "")[:100] if msg.get("bySite") else None,
                     msg.get("playlist") is True)
-            jobs.download(*args)
+            jobs.download(*args, items=_items(msg.get("items")))
+        elif kind == "pause":
+            jobs.pause(validate.validate_job_id(msg.get("id")))
+        elif kind == "resume":
+            jobs.resume(validate.validate_job_id(msg.get("id")))
+        elif kind == "item":
+            number = msg.get("index")
+            if not isinstance(number, int) or isinstance(number, bool) or not 0 < number < 100000 or msg.get("action") not in ("skip", "retry"):
+                return _bad(send, req_id, "bad item request")
+            jobs.item_action(validate.validate_job_id(msg.get("id")), number, msg["action"])
         elif kind == "cancel":
             jobs.cancel(validate.validate_job_id(msg.get("id")))
         elif kind in ("open", "reveal"):

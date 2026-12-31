@@ -20,8 +20,23 @@ const probes = createQueue(2, ({ card, cb, dead }) => dead()
 // What decides whether a card needs redrawing. A grabbed still changes every scan, so it counts once.
 const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.twinOf, c.poster && c.poster.startsWith("data:") ? "still" : c.poster, c.embed, c.drm].join("|");
 
-export function createCard(card, settings, onAdded, onChange) {
-  const state = { card, info: null, err: null, mode: settings.format, height: null, busy: false };
+const SAVING_LABEL = { queued: "Waiting", running: "Saving", converting: "Finishing", paused: "Paused" };
+
+// Size of what will be saved, for the chosen format and quality. A leading "~" marks a guess from bitrate and length.
+function sizeFor({ card, info, mode, height }) {
+  if (info?.playlist) return "";
+  const video = VIDEO_MODES.includes(mode);
+  if (video) {
+    const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
+    const n = q?.sizes?.[mode] ?? q?.size ?? card.size;
+    return n ? (q?.est ? "~" : "") + formatBytes(n) : "";
+  }
+  const n = info?.audio_sizes?.[mode];
+  return n ? (mode === "mp3" ? "~" : "") + formatBytes(n) : "";
+}
+
+export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
+  const state = { card, info: null, err: null, mode: settings.format, height: null, busy: false, job: null };
   const pic = h("div", { class: "pic" }, icon("film"));
   const dur = h("span", { class: "dur", hidden: true });
   const hint = h("span", { class: "hint", "aria-hidden": "true" });
@@ -52,6 +67,15 @@ export function createCard(card, settings, onAdded, onChange) {
     v.src = url + (url.includes("#") ? "" : "#t=0.5");
   };
 
+  let savingText = null;
+  const paintSaving = () => {
+    const j = state.job;
+    if (!savingText || !j) return;
+    const f = j.total ? Math.min(100, Math.round((j.done / j.total) * 100)) : null;
+    const list = j.playlist && j.count ? ` ${(j.items || []).filter((x) => x.state === "done").length} of ${j.count}` : "";
+    savingText.textContent = (SAVING_LABEL[j.state] || "Saving") + (j.state === "paused" || list ? list : f != null && j.state === "running" ? ` ${f}%` : "");
+  };
+
   function draw() {
     const { card: c, info } = state;
     // The helper reports DRM and live streams as flags on a successful lookup: treat them like errors.
@@ -72,9 +96,8 @@ export function createCard(card, settings, onAdded, onChange) {
     const seconds = isList ? (info ? `${info.count} videos` : "") : formatDuration(info?.duration ?? c.duration);
     dur.textContent = seconds;
     dur.hidden = !seconds;
-    const best = info?.heights?.[0];
-    const picked = info?.heights?.find((q) => q.h === state.height);
-    const bytes = isList ? "" : formatBytes(c.size || (VIDEO_MODES.includes(state.mode) ? picked?.size : null) || best?.size);
+    if (info?.heights?.length && state.height == null) state.height = pickHeight(info.heights, settings.quality); // before the size is read
+    const bytes = isList ? (info?.total_duration ? formatDuration(info.total_duration) + " in all" : "") : sizeFor(state);
     tag.textContent = tagOf({ kind: c.kind, url: c.url, mime: c.mime, embed: c.embed, info });
     tag.dataset.tag = tag.textContent.toLowerCase();
     size.textContent = bytes;
@@ -84,6 +107,17 @@ export function createCard(card, settings, onAdded, onChange) {
 
     controls.replaceChildren();
     if (err && BLOCKING[err.code]) return;
+    // This very video is being saved: say so, so it is not saved twice. Pressing it opens Downloads.
+    const job = state.job;
+    if (job && SAVING_LABEL[job.state]) {
+      savingText = h("span", { class: "saving-text" });
+      const pill = h("button", { type: "button", class: "saving", "data-state": job.state, title: "Open Downloads", onclick: () => onOpenDownloads?.() },
+        h("span", { class: "saving-dot", "aria-hidden": "true" }), savingText, icon("chevron"));
+      controls.append(pill);
+      paintSaving();
+      return;
+    }
+    savingText = null;
     const audioOnly = info && info.has_video === false;
     const noAudio = info && info.has_audio === false;
     if (audioOnly && VIDEO_MODES.includes(state.mode)) state.mode = "mp3";
@@ -115,7 +149,10 @@ export function createCard(card, settings, onAdded, onChange) {
     if (!hs.length) return dropdown({ cls: "quality", label: "Quality", value: "", options: [{ value: "", label: "Original quality" }], disabled: true }).el;
     if (state.height == null) state.height = pickHeight(hs, settings.quality);
     return dropdown({ cls: "quality", label: "Quality", value: state.height,
-      options: hs.map((q) => ({ value: q.h, label: q.h + "p", hint: q.size ? formatBytes(q.size) : "" })),
+      options: hs.map((q) => {
+        const n = q.sizes?.[state.mode] ?? q.size;
+        return { value: q.h, label: q.h + "p", hint: n ? (q.est ? "~" : "") + formatBytes(n) : "" };
+      }),
       onChange: (v) => { state.height = Number(v); draw(); } }).el;
   }
 
@@ -158,6 +195,14 @@ export function createCard(card, settings, onAdded, onChange) {
     // Sync asks again for a card whose lookup failed, so a page that was not ready gets a second chance.
     recheck() { if (state.err) { state.err = null; draw(); startProbe(true); } },
     // The page is scanned every few seconds. Redrawing a card that did not change would close its open menus.
+    url: () => state.card.url,
+    // The Downloads list changed: this card's own job (if any) decides whether the card says "Saving".
+    setJob(job) {
+      const was = state.job, same = was && job && was.id === job.id && was.state === job.state;
+      state.job = job || null;
+      if (same || (!was && !job)) return paintSaving();
+      draw();
+    },
     update(next) { if (signature(next) === signature(state.card)) return; state.card = next; draw(); },
     entry: () => ({ id: state.card.id, source: state.card.source, kind: state.card.kind, duration: state.card.duration,
       info: state.info, failed: !!state.err, twinOf: state.card.twinOf }),

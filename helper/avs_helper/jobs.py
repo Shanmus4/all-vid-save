@@ -6,6 +6,7 @@ import signal
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from . import tools, validate, ytdlp
@@ -16,11 +17,32 @@ PROBE_TIMEOUT = 75
 KILL_AFTER = 5  # seconds between the polite stop and the hard kill
 
 
+class _Unit:
+    """The process of one job (or of the video a playlist is on now). It can be stopped on purpose, to pause
+    or to skip, and started again. `want` is what the user asked for and not yet handled."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.proc = None
+        self.want = None             # "pause" | "skip" | None
+        self.resume = threading.Event()
+
+    def take(self):
+        with self.lock:
+            want, self.want = self.want, None
+            return want
+
+    def peek(self):
+        with self.lock:
+            return self.want
+
+
 class Jobs:
     def __init__(self, send):
         self._send = send
         self._lock = threading.Lock()
-        self._procs = {}
+        self._units = {}     # job id -> the one process of that job that can be paused, skipped or stopped
+        self._lists = {}     # playlist job id -> {item number: queued|running|done|error|skipped}
         self._cancelled = set()
         self._reserved = set()
         self._slots = threading.Semaphore(MAX_PARALLEL)
@@ -55,14 +77,17 @@ class Jobs:
         self._send({"id": req_id, "type": "info", "info": summary})
 
     # ---- download ----------------------------------------------------
-    def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False):
+    def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False, items=None):
+        """items (playlist only): [(number, title, address)]. With items each video is its own download, so it can be
+        paused or skipped alone. Without them the whole playlist runs as one yt-dlp process."""
         if ytdlp.is_drm_site(url):
             return self._fail(job_id, "drm", "This site locks its videos (DRM). All Vid Save cannot save them.")
         exe = tools.find_tool("yt-dlp")
         if not exe:
             return self._fail(job_id, "no_ytdlp", "yt-dlp was not found on this Mac.")
         if mode != "video" and not tools.find_tool("ffmpeg"):
-            return self._fail(job_id, "ffmpeg", "ffmpeg is needed for audio. It was not found.")
+            return self._fail(job_id, "ffmpeg", "ffmpeg is needed for audio and MKV. It was not found.")
+        unit = self._unit(job_id)
         self._send({"id": job_id, "type": "queued"})
         self._slots.acquire()
         tmp = None
@@ -79,10 +104,13 @@ class Jobs:
                     base += "_"
                 self._reserved.add(base)
             tmp = Path(tempfile.mkdtemp(prefix=".avs-", dir=out_dir))
+            if playlist and items:
+                self._run_items(job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer)
+                return
             done_file = tmp / "done.txt"
             cmd = ytdlp.download_cmd(exe, url, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
                                      base=base, done_file=done_file, referer=referer, playlist=playlist)
-            ok = self._run(job_id, cmd, done_file, mode, playlist)
+            ok = self._run(job_id, unit, cmd, done_file, playlist)
             if not ok and not playlist:  # a stopped playlist keeps the items it finished
                 self._remove_leftovers(out_dir, base)
         except validate.InvalidInput as exc:
@@ -96,38 +124,32 @@ class Jobs:
             if tmp:
                 shutil.rmtree(tmp, ignore_errors=True)
             with self._lock:
-                self._procs.pop(job_id, None)
+                self._units.pop(job_id, None)
+                self._lists.pop(job_id, None)
                 self._cancelled.discard(job_id)
             self._slots.release()
 
-    def _run(self, job_id, cmd, done_file, mode, playlist=False):
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                                env=tools.tool_env(), start_new_session=True)
+    def _unit(self, job_id):
         with self._lock:
-            self._procs[job_id] = proc
-            cancelled_early = job_id in self._cancelled
-        if cancelled_early:  # cancel arrived before the process existed
-            self._stop(proc)
-        err_lines = []
-        t = threading.Thread(target=self._drain, args=(proc.stderr, err_lines), daemon=True)
-        t.start()
-        last = 0.0
-        import time
-        for raw in proc.stdout:
-            p = ytdlp.parse_progress(raw.decode("utf-8", "replace"))
+            return self._units.setdefault(job_id, _Unit())
+
+    def _progress_sender(self, job_id, extra=None):
+        last = [0.0]
+
+        def send(p):
             now = time.monotonic()
-            if p and (p["phase"] == "convert" or now - last >= 0.4):
-                last = now
-                self._send(dict(p, id=job_id, type="progress"))
-        proc.wait()
-        t.join(timeout=2)
-        for pipe in (proc.stdout, proc.stderr):
-            pipe.close()
-        if self._is_cancelled(job_id):
+            if p["phase"] == "convert" or now - last[0] >= 0.4:
+                last[0] = now
+                self._send(dict(p, **(extra or {}), id=job_id, type="progress"))
+        return send
+
+    def _run(self, job_id, unit, cmd, done_file, playlist=False):
+        status, errs = self._supervise(job_id, unit, cmd, self._progress_sender(job_id))
+        if status in ("cancelled", "skipped"):
             self._send({"id": job_id, "type": "cancelled"})
             return False
-        if proc.returncode != 0:
-            code, msg = ytdlp.classify_error("\n".join(err_lines[-12:]))
+        if status == "failed":
+            code, msg = ytdlp.classify_error("\n".join(errs[-12:]))
             self._fail(job_id, code, msg)
             return False
         paths = self._final_paths(done_file)
@@ -141,6 +163,116 @@ class Jobs:
             msg["count"] = len(paths)
         self._send(msg)
         return True
+
+    # A playlist with known addresses: one video at a time, each its own process.
+    def _run_items(self, job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer):
+        with self._lock:
+            state = self._lists[job_id] = {n: "queued" for n, _t, _u in items}
+        count = len(items)
+        titles = {n: (t or "video") for n, t, _u in items}
+        addresses = {n: u for n, _t, u in items}
+        sizes, files, last_error = {}, [], None
+
+        def mark(n, new, **extra):
+            with self._lock:
+                state[n] = new
+            self._send(dict({"id": job_id, "type": "item", "index": n, "state": new}, **extra))
+
+        while not self._is_cancelled(job_id):
+            with self._lock:
+                todo = next((n for n, _t, _u in items if state[n] == "queued"), None)
+            if todo is None:
+                break
+            mark(todo, "running")
+            try:
+                address = validate.validate_url(addresses[todo])
+            except validate.InvalidInput:
+                mark(todo, "error", message="This video's address was not usable.")
+                continue
+            stem = "%s/%03d - %s" % (base, todo, validate.clean_name(titles[todo], "video")[:100])
+            done_file = tmp / ("done-%d.txt" % todo)
+            cmd = ytdlp.download_cmd(exe, address, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
+                                     base=stem, done_file=done_file, referer=referer, playlist=False)
+            send = self._progress_sender(job_id, {"index": todo, "count": count, "item": titles[todo][:120]})
+            status, errs = self._supervise(job_id, unit, cmd, send)
+            if status == "cancelled":
+                break
+            if status == "skipped":
+                self._remove_leftovers(out_dir / base, stem.split("/", 1)[1])
+                mark(todo, "skipped")
+                continue
+            paths = self._final_paths(done_file) if status == "ok" else []
+            if paths:
+                sizes[todo] = sum(self._size(p) for p in paths)
+                files += paths
+                mark(todo, "done", size=sizes[todo])
+            else:
+                code, msg = ytdlp.classify_error("\n".join(errs[-12:])) if status == "failed" else ("failed", "The file is missing.")
+                last_error = (code, msg)
+                self._remove_leftovers(out_dir / base, stem.split("/", 1)[1])
+                mark(todo, "error", message=msg, code=code)
+        if self._is_cancelled(job_id):
+            return self._send({"id": job_id, "type": "cancelled"})
+        if not files:
+            with self._lock:
+                everything_skipped = all(v == "skipped" for v in state.values())
+            if everything_skipped:
+                return self._send({"id": job_id, "type": "cancelled"})
+            return self._fail(job_id, *(last_error or ("failed", "The download failed.")))
+        self._send({"id": job_id, "type": "done", "path": str(files[0]), "name": files[0].parent.name,
+                    "size": sum(sizes.values()), "count": len(files)})
+
+    # Run one command. If the user pauses, stop it and wait, then start it again: yt-dlp carries on from the
+    # half file kept in the job's temp folder. Returns ("ok" | "failed" | "cancelled" | "skipped", error lines).
+    def _supervise(self, job_id, unit, cmd, on_progress):
+        errs = []
+        while True:
+            if self._is_cancelled(job_id):
+                return "cancelled", errs
+            want = unit.take()
+            if want == "skip":
+                return "skipped", errs
+            if want == "pause":
+                self._hold(job_id, unit)
+                continue
+            rc, errs = self._spawn(job_id, unit, cmd, on_progress)
+            if rc == 0:
+                unit.take()  # it finished before a pause landed
+                return "ok", errs
+            if unit.peek() is None and not self._is_cancelled(job_id):
+                return "failed", errs
+
+    def _hold(self, job_id, unit):
+        unit.resume.clear()
+        self._send({"id": job_id, "type": "paused"})
+        while not unit.resume.wait(0.5):
+            if self._is_cancelled(job_id):
+                return
+        if not self._is_cancelled(job_id) and unit.peek() != "skip":
+            self._send({"id": job_id, "type": "resumed"})
+
+    def _spawn(self, job_id, unit, cmd, on_progress):
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                                env=tools.tool_env(), start_new_session=True)
+        with unit.lock:
+            unit.proc = proc
+            early = unit.want is not None
+        if early or self._is_cancelled(job_id):  # a stop arrived before the process existed
+            self._stop(proc)
+        errs = []
+        t = threading.Thread(target=self._drain, args=(proc.stderr, errs), daemon=True)
+        t.start()
+        for raw in proc.stdout:
+            p = ytdlp.parse_progress(raw.decode("utf-8", "replace"))
+            if p:
+                on_progress(p)
+        proc.wait()
+        t.join(timeout=2)
+        for pipe in (proc.stdout, proc.stderr):
+            pipe.close()
+        with unit.lock:
+            unit.proc = None
+        return proc.returncode, errs
 
     @staticmethod
     def _size(path):
@@ -175,11 +307,54 @@ class Jobs:
             return []
         return [p for p in (validate.inside_downloads(l) for l in lines) if p]
 
-    # ---- cancel ------------------------------------------------------
+    # ---- controls ----------------------------------------------------
     def cancel(self, job_id):
         with self._lock:
             self._cancelled.add(job_id)
-            proc = self._procs.get(job_id)
+            unit = self._units.get(job_id)
+        if unit:
+            unit.resume.set()  # wake a paused job so it can end
+            self._stop_unit(unit)
+
+    def pause(self, job_id):
+        with self._lock:
+            unit = self._units.get(job_id)
+        if unit:
+            with unit.lock:
+                unit.want = unit.want or "pause"
+            self._stop_unit(unit)
+
+    def resume(self, job_id):
+        with self._lock:
+            unit = self._units.get(job_id)
+        if unit:
+            unit.resume.set()
+
+    def item_action(self, job_id, number, action):
+        """skip: leave this video out (stops it when it is the one running). retry: put a skipped or failed one back."""
+        with self._lock:
+            state = self._lists.get(job_id)
+            unit = self._units.get(job_id)
+            now = state.get(number) if state else None
+        if now is None or unit is None:
+            return
+        if action == "skip" and now == "queued":
+            with self._lock:
+                state[number] = "skipped"
+            self._send({"id": job_id, "type": "item", "index": number, "state": "skipped"})
+        elif action == "skip" and now == "running":
+            with unit.lock:
+                unit.want = "skip"
+            unit.resume.set()
+            self._stop_unit(unit)
+        elif action == "retry" and now in ("skipped", "error"):
+            with self._lock:
+                state[number] = "queued"
+            self._send({"id": job_id, "type": "item", "index": number, "state": "queued"})
+
+    def _stop_unit(self, unit):
+        with unit.lock:
+            proc = unit.proc
         if proc and proc.poll() is None:
             self._stop(proc)
 
@@ -203,7 +378,7 @@ class Jobs:
 
     def cancel_all(self):
         with self._lock:
-            ids = list(self._procs)
+            ids = list(self._units)
         for job_id in ids:
             self.cancel(job_id)
 

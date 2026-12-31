@@ -20,13 +20,13 @@ cards.push(
   { id: "em1", url: "https://player.vimeo.com/video/123", kind: "page", source: "page", size: null, poster: null, duration: 95, referer: null, pageUrl: "https://example.org/watch", title: "media", role: "main", twinOf: null, embed: true },
 );
 const infos = {
-  pl1: { playlist: true, title: "Year in Search (unofficial)", count: 19, thumbnail: null, items: [], has_video: true, has_audio: true, heights: [] },
+  pl1: { playlist: true, title: "Year in Search (unofficial)", count: 19, thumbnail: null, total_duration: 14400, items: [], has_video: true, has_audio: true, heights: [] },
   em1: { title: "Opening keynote", duration: 95, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 1440, size: null }, { h: 1080, size: 80e6 }, { h: 720, size: 40e6 }, { h: 480, size: null }, { h: 360, size: null }, { h: 240, size: null }] },
   d1: { title: "Six minutes of a dude bumping into his cousin", duration: 384, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 720, size: 90e6 }, { h: 480, size: 50e6 }] },
   d2: { title: "master", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
   d3: { title: "manifest", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
   d4: { title: "clip", duration: 384, has_video: true, has_audio: true, heights: [] },
-  c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 2160, size: 900e6 }, { h: 1080, size: 210e6 }, { h: 720, size: 110e6 }, { h: 480, size: 55e6 }] },
+  c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, audio_sizes: { m4a: 9e6, mp3: 18e6 }, heights: [{ h: 2160, size: 900e6, sizes: { video: 900e6, mkv: 610e6 } }, { h: 1080, size: 210e6, sizes: { video: 210e6, mkv: 150e6 } }, { h: 720, size: 110e6, sizes: { video: 110e6, mkv: 80e6 }, est: true }, { h: 480, size: 55e6, sizes: { video: 55e6, mkv: 41e6 } }] },
   c2: { title: "clip", duration: 42, has_video: true, has_audio: true, heights: [] },
   k1: { title: "Hover me (sample clip)", duration: 20, has_video: true, has_audio: true, heights: [] },
   c4: { title: "podcast", duration: 300, has_video: false, has_audio: true, heights: [] },
@@ -39,8 +39,12 @@ let jobs = scenario === "jobs" ? [
   { id: "j3", title: "Podcast episode", mode: "mp3", height: null, state: "done", size: 5100000, path: "/x/a.mp3", name: "a.mp3", createdAt: 3 },
   { id: "j4", title: "Secret show", mode: "video", height: 720, state: "error", error: { code: "drm", message: "This video is copy protected (DRM). All Vid Save cannot save it." }, createdAt: 2 },
   { id: "j5", title: "Unknown size", mode: "video", height: null, state: "running", done: 3e6, total: null, createdAt: 1 },
-  { id: "j6", title: "Year in Search (unofficial)", mode: "mkv", height: 1080, state: "running", playlist: true, index: 3, count: 19, item: "Season 13 | Episode 3: The Finale Challenge", finished: [{ i: 1, t: "Season 13 | Episode 1" }, { i: 2, t: "Season 13 | Episode 2: Mystery Box" }], done: 20e6, total: 80e6, speed: 2.1e6, eta: 30, createdAt: 6 },
-  { id: "j7", title: "Road trip mix", mode: "video", height: 720, state: "done", playlist: true, index: 12, count: 12, finished: [{ i: 1, t: "Day one" }, { i: 2, t: "Day two" }], size: 640e6, path: "/x/Road trip mix", name: "Road trip mix", createdAt: 0 },
+  { id: "j6", title: "MasterChef USA Season 13 | Full Episodes", mode: "mkv", height: 1080, state: "running", playlist: true, index: 3, count: 5, item: "Episode 3", done: 220e6, total: 1000e6, speed: 13.4e6, eta: 59, createdAt: 6,
+    items: [{ i: 1, t: "Episode 1: Auditions", state: "done", size: 820e6 }, { i: 2, t: "Episode 2: Mystery Box", state: "done", size: 790e6 }, { i: 3, t: "Episode 3: The Finale Challenge", state: "running" },
+      { i: 4, t: "Episode 4", d: 2640, state: "queued" }, { i: 5, t: "Episode 5: Gone", state: "error", message: "The video is not available any more." }, { i: 6, t: "Episode 6", state: "skipped" }] },
+  { id: "j7", title: "Road trip mix", mode: "video", height: 720, state: "done", playlist: true, index: 12, count: 12, size: 640e6, path: "/x/Road trip mix", name: "Road trip mix", createdAt: 0,
+    items: [{ i: 1, t: "Day one", state: "done", size: 300e6 }, { i: 2, t: "Day two", state: "done", size: 340e6 }] },
+  { id: "j8", title: "A paused clip", url: "https://example.org/media/clip.mp4", mode: "video", height: 720, state: "paused", done: 30e6, total: 90e6, createdAt: 7 },
 ] : [];
 let settings = { folder: "AllVidSave", bySite: true, quality: 1080, format: "video", badge: true };
 const delay = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
@@ -64,9 +68,12 @@ const handlers = {
   cancel: async ({ id }) => { const j = jobs.find((x) => x.id === id); if (j) j.state = "cancelled"; return ok(null); },
   remove: async ({ id }) => { jobs = jobs.filter((x) => x.id !== id); return ok(null); },
   clear: async () => { jobs = jobs.filter((j) => !["done", "error", "cancelled"].includes(j.state)); return ok(null); },
+  pause: async ({ id }) => { const j = jobs.find((x) => x.id === id); if (j) j.state = "paused"; return ok(null); },
+  resume: async ({ id }) => { const j = jobs.find((x) => x.id === id); if (j) j.state = "running"; return ok(null); },
+  item: async ({ id, index, action }) => { const j = jobs.find((x) => x.id === id); const it = j?.items?.find((x) => x.i === index); if (it) it.state = action === "skip" ? "skipped" : "queued"; return ok(null); },
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.2.2" }) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.3.0" }) },
   tabs: { query: async () => [{ id: 1 }] },
 };

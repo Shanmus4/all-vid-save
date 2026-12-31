@@ -2,7 +2,7 @@ import { h, button, emptyState, icon, send, toast } from "./dom.js";
 import { createCard, renderEmpty } from "./videos.js";
 import { jobCard, jobsEmpty, clearButton } from "./jobs.js";
 import { renderSettings } from "./settings-panel.js";
-import { FINISHED } from "../src/jobs-model.js";
+import { FINISHED, ACTIVE } from "../src/jobs-model.js";
 import { visibleCardIds } from "../src/media.js";
 import { enter, leave, panelIn } from "./motion.js";
 import { closeMenus } from "./menu.js";
@@ -25,6 +25,7 @@ let tabId = null;
 let view = "videos"; // videos | downloads | settings
 const videoCards = new Map();
 const jobCards = new Map();
+const savingJobs = new Map(); // address -> the job that is saving it now, so "This page" can say so
 let lastCards = [];
 let lastSupported = true;
 const counts = { videos: 0, minors: 0, running: 0, jobs: 0 };
@@ -119,7 +120,8 @@ async function loadVideos() {
     const made = videoCards.get(card.id);
     if (made) made.update(card);
     else {
-      const fresh = createCard(card, settings, () => loadJobs(), arrange);
+      const fresh = createCard(card, settings, () => loadJobs(), arrange, () => show("downloads"));
+      fresh.setJob(savingJobs.get(card.url));
       enter(fresh.el, videoCards.size);
       videoCards.set(card.id, fresh);
     }
@@ -168,6 +170,9 @@ async function checkHelper() {
 async function loadJobs() {
   let jobs = [];
   try { jobs = await send("jobs"); } catch (e) { toast(e.message); return; }
+  savingJobs.clear();
+  for (const j of jobs) if (ACTIVE.has(j.state) && !savingJobs.has(j.url)) savingJobs.set(j.url, j);
+  for (const c of videoCards.values()) c.setJob(savingJobs.get(c.url()));
   const active = jobs.filter((j) => !FINISHED.has(j.state)).length;
   counts.running = active;
   counts.jobs = jobs.length;

@@ -128,12 +128,28 @@ class PlaylistAndFormatTests(unittest.TestCase):
         self.assertEqual((p["index"], p["item"]), (2, "Part 2 | the sequel"))
         self.assertNotIn("item", y.parse_progress("AVSP|10|100|NA|5|3|2|7|NA"))
 
+    def test_playlist_lists_every_video_with_its_number(self):
+        s = y.summarize_info({"_type": "playlist", "title": "L", "playlist_count": 3, "entries": [
+            {"title": "A", "url": "https://v.example/a", "duration": 60}, {"title": "B"}, {"title": "C", "url": "https://v.example/c", "duration": 30}]})
+        self.assertEqual([(i["i"], i["u"]) for i in s["items"]], [(1, "https://v.example/a"), (3, "https://v.example/c")])
+        self.assertEqual(s["total_duration"], 90)
+
+    def test_sizes_follow_the_format(self):
+        fmts = [{"vcodec": "avc1.64", "acodec": "none", "height": 1080, "filesize": 300, "tbr": 2000},
+                {"vcodec": "vp09", "acodec": "none", "height": 1080, "filesize": 200, "tbr": 1500},
+                {"vcodec": "none", "acodec": "mp4a", "filesize": 50}]
+        s = y.summarize_info({"title": "t", "duration": 100, "formats": fmts})
+        h = s["heights"][0]
+        self.assertEqual((h["sizes"]["video"], h["sizes"]["mkv"]), (350, 250))  # MP4 takes H.264, MKV the smaller VP9
+        self.assertEqual(s["audio_sizes"]["m4a"], 50)
+        self.assertEqual(s["audio_sizes"]["mp3"], int(100 * 245000 / 8))
+
     def test_empty_playlist_page_is_not_a_playlist(self):
         self.assertEqual(y.summarize_info({"_type": "playlist", "title": "recommended", "entries": []}), {"error": "unsupported"})
 
     def test_playlist_summary(self):
         s = y.summarize_info({"_type": "playlist", "title": "Mix", "playlist_count": 19, "extractor_key": "YoutubeTab",
-                              "entries": [{"title": "A", "duration": 10, "thumbnails": [{"url": "https://i/x.jpg"}]}, {"title": "B"}]})
+                              "entries": [{"title": "A", "url": "https://v/a", "duration": 10, "thumbnails": [{"url": "https://i/x.jpg"}]}, {"title": "B", "url": "https://v/b"}]})
         self.assertTrue(s["playlist"])
         self.assertEqual((s["count"], s["title"], s["thumbnail"]), (19, "Mix", "https://i/x.jpg"))
         self.assertEqual(len(s["items"]), 2)

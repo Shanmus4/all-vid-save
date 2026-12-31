@@ -2,6 +2,15 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.3.0
+
+- Pause and Continue for any download. While paused nothing runs; Continue picks up where it stopped. A paused download can be cancelled.
+- A playlist is saved one video at a time. Its card lists every video with its own state and size, and each can be left out (or put back) while the list runs. A video that fails no longer stops the rest and shows why.
+- "This page" marks a video that is already being saved (Saving, Paused, with progress) and opens Downloads when pressed, so it is not saved twice.
+- File size follows the format and quality you pick. MKV shows the smaller size when the site offers a smaller video format for it. A leading "~" means a guess from bitrate and length.
+- Sizes are back: on cards, for playlists (total length), and in Downloads (done of total, and for a playlist the total so far).
+- The playlist mark is grey like the video mark.
+
 ## 0.2.2
 
 - Own dropdown menus for format, quality and settings (no native menus), with arrow keys and Escape.

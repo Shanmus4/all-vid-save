@@ -91,6 +91,19 @@ def _clean_url(value):
     return value if isinstance(value, str) and value.startswith(("http://", "https://")) else None
 
 
+def _playlist_items(entries):
+    """Every video the download will take (up to PLAYLIST_MAX): its number, name, address and length.
+    The number is its place in the playlist, so a skipped video keeps its number."""
+    out = []
+    for n, e in enumerate(entries[:PLAYLIST_MAX], 1):
+        url = _clean_url(e.get("url")) or _clean_url(e.get("webpage_url"))
+        if not url:
+            continue
+        out.append({"i": n, "t": str(e.get("title") or "")[:120], "u": url[:2000],
+                    "d": e.get("duration") if isinstance(e.get("duration"), (int, float)) else None})
+    return out
+
+
 def _summarize_playlist(info):
     entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)]
     count = info.get("playlist_count") if isinstance(info.get("playlist_count"), int) else len(entries)
@@ -108,8 +121,8 @@ def _summarize_playlist(info):
         "title": str(info.get("title") or info.get("id") or "playlist")[:200],
         "count": max(count, len(entries)),
         "limit": PLAYLIST_MAX,
-        "items": [{"title": str(e.get("title") or "")[:120],
-                   "duration": e.get("duration") if isinstance(e.get("duration"), (int, float)) else None} for e in entries[:5]],
+        "items": _playlist_items(entries),
+        "total_duration": sum(e["duration"] for e in entries[:PLAYLIST_MAX] if isinstance(e.get("duration"), (int, float))) or None,
         "thumbnail": thumb,
         "uploader": str(info.get("uploader") or info.get("channel") or "")[:80] or None,
         "site": str(info.get("extractor_key") or "")[:40] or None,
@@ -147,6 +160,32 @@ def is_drm_site(url):
     return bool(_DRM_SITES.search(host + "."))
 
 
+_MP4_CODECS = ("avc1", "h264", "mp4v")
+_MKV_CODECS = ("av01", "vp9", "vp09", "hev1", "hvc1", "h265", "avc1", "h264")  # the order yt-dlp prefers
+
+
+def _best(formats, order):
+    """The format with the best codec by `order` (first listed wins); biggest bitrate among equals."""
+    def rank(f):
+        c = str(f.get("vcodec") or "").lower()
+        place = next((i for i, name in enumerate(order) if c.startswith(name)), len(order))
+        return (place, -(f.get("tbr") or 0), -(f.get("filesize") or f.get("filesize_approx") or 0))
+    return min(formats, key=rank) if formats else None
+
+
+def _size_of(f, audio_size, duration=None):
+    """(bytes, estimated). Streams often list no size, so fall back to bitrate times length."""
+    if not f:
+        return None, False
+    size = f.get("filesize") or f.get("filesize_approx") or 0
+    est = False
+    if not size and duration and f.get("tbr"):
+        size, est = f["tbr"] * 1000 / 8 * duration, True
+    if size and f.get("acodec") in (None, "none") and not est:
+        size += audio_size
+    return (int(size) or None), est
+
+
 def summarize_info(info):
     """Reduce yt-dlp's big JSON to the few facts the popup needs (stays far under 1 MB)."""
     if not isinstance(info, dict):
@@ -170,13 +209,17 @@ def summarize_info(info):
     by_height = {}
     for f in video:
         h = _height_of(f)
-        if h is None or f.get("has_drm"):
-            continue
-        size = f.get("filesize") or f.get("filesize_approx") or 0
-        if f.get("acodec") in (None, "none"):
-            size += audio_size if size else 0
-        by_height[h] = max(by_height.get(h, 0), size)
-    heights = [{"h": h, "size": by_height[h] or None} for h in sorted(by_height, reverse=True)][:30]
+        if h is not None and not f.get("has_drm"):
+            by_height.setdefault(h, []).append(f)
+    duration = info.get("duration") if isinstance(info.get("duration"), (int, float)) else None
+    heights = []
+    for h in sorted(by_height, reverse=True)[:30]:
+        # MP4 mode prefers H.264 (plays everywhere); MKV mode takes the site's best codec, often AV1 or VP9, which is smaller.
+        mp4, e1 = _size_of(_best(by_height[h], _MP4_CODECS), audio_size, duration)
+        mkv, e2 = _size_of(_best(by_height[h], _MKV_CODECS), audio_size, duration)
+        heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "est": bool((mp4 and e1) or (mkv and e2))})
+    # a rough size for sound only: the best sound stream as it is, or about 245 kbit/s for MP3 (quality 0)
+    audio_sizes = {"m4a": audio_size or None, "mp3": int(duration * 245000 / 8) if duration else None}
     return {
         "title": str(info.get("title") or info.get("id") or "video")[:200],
         "duration": info.get("duration") if isinstance(info.get("duration"), (int, float)) else None,
@@ -186,6 +229,7 @@ def summarize_info(info):
         "is_live": bool(info.get("is_live")),
         "drm": drm,
         "heights": heights,
+        "audio_sizes": audio_sizes,
         "has_video": bool(video),
         "has_audio": (True if audio or any(f.get("acodec") not in (None, "none") for f in video)
                       else (None if any(f.get("acodec") is None for f in formats) else False)),

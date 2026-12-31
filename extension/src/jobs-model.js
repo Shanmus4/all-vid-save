@@ -1,10 +1,19 @@
 // Download jobs: a plain list of records and the rules for updating them. No Chrome APIs, so it is testable.
 export const MAX_JOBS = 40;
 export const FINISHED = new Set(["done", "error", "cancelled"]);
+export const ACTIVE = new Set(["queued", "running", "converting", "paused"]);
 
-export function newJob({ id, title, site, mode, height, url, referer, thumb, playlist = false, now = Date.now() }) {
+/** Playlist videos as the job tracks them: [{i, t, u, d, state, size, message}]. i is the place in the playlist. */
+export function itemsFrom(list) {
+  if (!Array.isArray(list)) return null;
+  const out = list.filter((x) => x && Number.isInteger(x.i) && typeof x.u === "string")
+    .map((x) => ({ i: x.i, t: String(x.t || "").slice(0, 120), u: x.u, d: Number.isFinite(x.d) ? x.d : null, state: "queued", size: null, message: null }));
+  return out.length ? out : null;
+}
+
+export function newJob({ id, title, site, mode, height, url, referer, thumb, playlist = false, items = null, now = Date.now() }) {
   return { id, title, site, mode, height: height ?? null, url, referer: referer || null, thumb: thumb || null,
-    playlist: !!playlist, index: null, count: null, item: null, finished: [],
+    playlist: !!playlist, items: playlist ? itemsFrom(items) : null, expected: null, index: null, count: items?.length || null, item: null, finished: [],
     state: "queued", done: 0, total: null, speed: null, eta: null, path: null, name: null, size: null,
     error: null, createdAt: now };
 }
@@ -21,14 +30,31 @@ export function applyMessage(job, msg) {
     case "queued":
       job.state = "queued";
       return true;
+    case "paused":
+      job.state = "paused"; job.speed = null; job.eta = null;
+      return true;
+    case "resumed":
+      job.state = "running";
+      return true;
+    case "item": {
+      const it = job.items?.find((x) => x.i === msg.index);
+      if (!it) return false;
+      it.state = String(msg.state);
+      if (msg.state === "done" && Number.isFinite(msg.size)) it.size = msg.size;
+      it.message = msg.state === "error" ? String(msg.message || "Could not save this one.").slice(0, 160) : null;
+      if (msg.state === "running") { job.index = it.i; job.item = it.t; job.done = 0; job.total = null; }
+      if (msg.state === "queued") { it.size = null; }
+      return true;
+    }
     case "progress":
+      if (job.state === "paused") return false; // a late line must not undo a pause
       if (msg.phase === "convert") {
         job.state = "converting";
         job.eta = null; job.speed = null;
       } else {
         job.state = "running";
         if (job.playlist && Number.isFinite(msg.index) && Number.isFinite(msg.count)) {
-          if (msg.index !== job.index) { // a new item starts: the one before it is finished, and this one gets its own bar
+          if (!job.items && msg.index !== job.index) { // a new item starts: the one before it is finished, and this one gets its own bar
             if (job.index && job.item) rememberFinished(job, job.index, job.item);
             job.done = 0; job.total = null;
           }
@@ -46,7 +72,8 @@ export function applyMessage(job, msg) {
         eta: null, speed: null });
       if (job.total) job.done = job.total;
       if (job.playlist && Number.isFinite(msg.count)) job.count = msg.count;
-      if (job.playlist && job.index && job.item) rememberFinished(job, job.index, job.item);
+      if (job.playlist && !job.items && job.index && job.item) rememberFinished(job, job.index, job.item);
+      if (job.items) job.count = job.items.filter((x) => x.state === "done").length;
       return true;
     case "error":
       job.state = "error";
@@ -73,7 +100,23 @@ export function overall(job) {
   if (!job.playlist || !job.count) return null;
   if (job.state === "done") return 1;
   const own = fraction(job) ?? 0;
+  if (job.items) { // skipped videos are not part of the work any more
+    const all = job.items.filter((x) => x.state !== "skipped");
+    if (!all.length) return 0;
+    const finished = all.filter((x) => x.state === "done" || x.state === "error").length;
+    return Math.min(1, (finished + (all.some((x) => x.state === "running") ? own : 0)) / all.length);
+  }
   return Math.min(1, Math.max(0, ((job.index || 1) - 1 + own) / job.count));
+}
+
+/** Bytes of a playlist saved so far, and a rough total guessed from the videos already saved. */
+export function playlistSizes(job) {
+  const list = job.items || [];
+  const saved = list.filter((x) => x.state === "done" && x.size);
+  const sum = saved.reduce((a, x) => a + x.size, 0) + (list.some((x) => x.state === "running") ? job.done || 0 : 0);
+  const left = list.filter((x) => x.state !== "skipped").length;
+  const guess = saved.length ? Math.round((saved.reduce((a, x) => a + x.size, 0) / saved.length) * left) : null;
+  return { sum, guess };
 }
 
 /** 0..1, or null when the size is not known. */

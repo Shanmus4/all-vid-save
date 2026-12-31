@@ -1,13 +1,13 @@
-// "Downloads" tab: progress, play, show in folder, cancel, retry.
+// "Downloads" tab: progress, pause, play, show in folder, cancel, retry.
 // A card never changes size while numbers tick: the numbers sit in fixed one-line slots (no wrapping, right side
 // pinned), so a speed of "9.9 MB/s" turning into "13.0 MB/s" moves nothing.
-// A playlist card shows the whole list's bar, the video being saved now with its own bar, and the ones already saved.
+// A playlist card shows the whole list's bar and one row per video (state, size, skip or try again).
 import { h, button, emptyState, icon, send, toast } from "./dom.js";
-import { formatBytes } from "../src/media.js";
-import { fraction, overall, formatSpeed, formatEta, FINISHED } from "../src/jobs-model.js";
+import { formatBytes, formatDuration } from "../src/media.js";
+import { fraction, overall, playlistSizes, formatSpeed, formatEta, FINISHED } from "../src/jobs-model.js";
 import { pulse } from "./motion.js";
 
-const LABEL = { queued: "Waiting", running: "Downloading", converting: "Converting", done: "Saved", error: "Failed", cancelled: "Cancelled" };
+const LABEL = { queued: "Waiting", running: "Downloading", converting: "Converting", paused: "Paused", done: "Saved", error: "Failed", cancelled: "Cancelled" };
 
 function modeText(j) {
   const kind = j.mode === "video" ? "MP4" : j.mode.toUpperCase();
@@ -16,22 +16,32 @@ function modeText(j) {
 }
 
 const videos = (n) => `${n} video${n === 1 ? "" : "s"}`;
+const isLive = (j) => j.state === "running" || j.state === "converting" || j.state === "paused";
 
 // The line under the title: the state, or the final result. Changes only when the state does.
 function line(j) {
   if (j.state === "done") return ["Saved", j.playlist && j.count ? videos(j.count) : "", formatBytes(j.size), modeText(j)].filter(Boolean).join(" · ");
   if (j.state === "error") return j.error?.message || "The download failed.";
-  // a playlist says where it is instead of the state word (its bar and the card below already say it is running)
-  if (j.playlist && j.count && (j.state === "running" || j.state === "converting")) return [`Video ${j.index || 1} of ${j.count}`, modeText(j)].join(" · ");
+  if (j.playlist && j.count && isLive(j)) return [j.state === "paused" ? "Paused" : `Video ${j.index || 1} of ${j.count}`, modeText(j)].join(" · ");
   return [LABEL[j.state], modeText(j)].filter(Boolean).join(" · ");
 }
 
-// Numbers for one file: "827 MB of 3.1 GB" and "13.0 MB/s · 46 s left".
+// Numbers under the bar: [left, right]. Single file: "827 MB of 3.1 GB" and "13.0 MB/s · 46 s left".
+// Playlist: "2 of 21 saved" and "1.2 GB of ~8.4 GB".
 function figures(j) {
+  if (j.playlist && j.items) {
+    const saved = j.items.filter((x) => x.state === "done").length;
+    const { sum, guess } = playlistSizes(j);
+    const right = sum ? (guess && guess > sum ? `${formatBytes(sum)} of ~${formatBytes(guess)}` : formatBytes(sum)) : "";
+    return [`${saved} of ${j.count} saved`, right];
+  }
+  if (j.state === "paused") return [j.total ? `${formatBytes(j.done)} of ${formatBytes(j.total)}` : "Paused", ""];
   if (j.state === "running" || j.state === "converting") {
-    const left = j.total ? `${formatBytes(j.done)} of ${formatBytes(j.total)}` : j.done ? formatBytes(j.done) : "";
+    const total = j.total || j.expected;
+    const left = total ? `${formatBytes(j.done)} of ${j.total ? "" : "~"}${formatBytes(total)}` : j.done ? formatBytes(j.done) : "";
     return [j.state === "converting" ? "Finishing the file" : left, j.state === "running" ? [formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") : ""];
   }
+  if (j.state === "queued") return [j.expected ? `About ${formatBytes(j.expected)}` : "", ""];
   return ["", ""];
 }
 
@@ -52,9 +62,49 @@ const barOf = (label, cls = "bar") => {
   } };
 };
 
+const ITEM_ICON = { queued: "dot", running: "dot", done: "check", error: "alert", skipped: "minus" };
+const ITEM_TEXT = { queued: "Waiting", running: "Downloading", skipped: "Skipped" };
+
+// One row of a playlist: number, name, state or size, and the one button that makes sense for its state.
+function itemRow(it, act) {
+  const mark = h("span", { class: "mark" });
+  const nm = h("span", { class: "nm" });
+  const sub = h("span", { class: "sub" });
+  const fill = h("i");
+  const bar = h("span", { class: "bar thin", role: "progressbar", "aria-label": "Progress of this video" }, fill);
+  const btn = h("button", { type: "button", class: "icon-btn tiny" });
+  const row = h("li", { class: "item", "data-i": String(it.i) }, mark, h("span", { class: "col" }, nm, sub, bar), btn);
+  let shown = null;
+  return { el: row, set(x, job) {
+    if (nm.textContent !== `${x.i}. ${x.t || "Video"}`) nm.textContent = `${x.i}. ${x.t || "Video"}`;
+    row.dataset.state = x.state;
+    const text = x.state === "done" ? (x.size ? formatBytes(x.size) : "Saved")
+      : x.state === "error" ? (x.message || "Could not save this one")
+      : x.state === "running" ? (job.state === "paused" ? "Paused" : [formatBytes(job.done), formatBytes(job.total), formatSpeed(job.speed)].filter(Boolean).length ? `${formatBytes(job.done)}${job.total ? " of " + formatBytes(job.total) : ""}${job.speed ? " · " + formatSpeed(job.speed) : ""}` : "Starting")
+      : x.d && x.state === "queued" ? `${ITEM_TEXT.queued} · ${formatDuration(x.d)}` : ITEM_TEXT[x.state] || "";
+    if (sub.textContent !== text) sub.textContent = text;
+    const f = x.state === "running" ? fraction(job) : null;
+    bar.hidden = x.state !== "running";
+    bar.classList.toggle("busy", x.state === "running" && f == null);
+    fill.style.width = f == null ? "" : Math.round(f * 100) + "%";
+    if (shown !== x.state) {
+      if (shown) pulse(row, "bump");
+      shown = x.state;
+      mark.replaceChildren(ITEM_ICON[x.state] === "dot" ? h("span", { class: x.state === "running" ? "spin-dot" : "idle-dot" }) : icon(ITEM_ICON[x.state] || "check"));
+      const live = !FINISHED.has(job.state);
+      const kind = !live ? null : x.state === "queued" || x.state === "running" ? "skip" : x.state === "skipped" || x.state === "error" ? "retry" : null;
+      btn.hidden = !kind;
+      btn.replaceChildren(kind ? icon(kind === "skip" ? "x" : "retry") : "");
+      btn.title = kind === "skip" ? "Leave this video out" : "Save this video too";
+      btn.setAttribute("aria-label", btn.title);
+      btn.onclick = kind ? () => act(kind, x.i) : null;
+    }
+  } };
+}
+
 export function jobCard(j, refresh) {
-  const act = async (type) => {
-    try { await send(type, { id: j.id }); } catch (e) { toast(e.message); }
+  const act = async (type, extra = {}) => {
+    try { await send(type, { id: j.id, ...extra }); } catch (e) { toast(e.message); }
     refresh();
   };
   const badge = h("div", { class: "badge" }, icon(iconOf(j)));
@@ -65,58 +115,42 @@ export function jobCard(j, refresh) {
   const mainStats = slots();
   const actions = h("div", { class: "controls" });
 
-  // playlist only: the video being saved now, and the ones already saved
-  const nowTitle = h("p", { class: "now-title" });
-  const nowBar = barOf("Progress of the current video", "bar thin");
-  const nowStats = slots();
-  const now = h("div", { class: "now", hidden: true }, nowTitle, nowBar.el, nowStats.el);
-  const doneCount = h("span", { class: "n" });
-  const doneList = h("ol", { class: "done-list" });
-  const done = h("details", { class: "done-box", hidden: true }, h("summary", {}, icon("chevron"), h("span", { text: "Saved so far " }), doneCount), doneList);
-  const shownItems = new Set();
+  const rows = new Map();
+  const list = h("ol", { class: "items" });
+  const count = h("span", { class: "n" });
+  const box = h("details", { class: "items-box", hidden: true, open: true }, h("summary", {}, icon("chevron"), h("span", { text: "Videos " }), count), list);
 
   const root = h("article", { class: "card job", "data-id": j.id },
-    h("div", { class: "row" }, badge, h("div", { class: "grow" }, title, meta), pct), main.el, mainStats.el, now, done, actions);
+    h("div", { class: "row" }, badge, h("div", { class: "grow" }, title, meta), pct), main.el, mainStats.el, box, actions);
 
   let shownState = null;
   function draw(job) {
     j = job;
-    const isList = !!j.playlist && !!j.count;
-    const f = isList ? overall(j) : fraction(j);
+    const hasList = !!j.playlist && !!j.items;
+    const f = j.playlist && j.count ? overall(j) : fraction(j);
     const active = !FINISHED.has(j.state);
     const text = line(j);
     if (meta.textContent !== text) meta.textContent = text;
     meta.className = "meta" + (j.state === "error" ? " err" : j.state === "done" ? " ok" : "");
-    const p = (j.state === "running" || j.state === "converting") && f != null ? Math.round(f * 100) + "%" : "";
+    const p = isLive(j) && f != null ? Math.round(f * 100) + "%" : "";
     if (pct.textContent !== p) pct.textContent = p;
     root.dataset.state = j.state;
     root.classList.toggle("is-list", !!j.playlist);
     main.el.hidden = !active;
     mainStats.el.hidden = !active;
-    main.set(f, active && (f == null || (j.state === "converting" && !isList)));
-    if (isList) {
-      const saved = (j.finished || []).length;
-      mainStats.set(`${saved} of ${j.count} saved`, "");
-    } else mainStats.set(...figures(j));
+    main.set(f, active && j.state !== "paused" && (f == null || (j.state === "converting" && !j.playlist)));
+    main.el.classList.toggle("held", j.state === "paused");
+    mainStats.set(...figures(j));
 
-    // the current video of a playlist
-    const showNow = isList && active && j.state !== "queued";
-    now.hidden = !showNow;
-    if (showNow) {
-      if (nowTitle.textContent !== (j.item || "")) nowTitle.textContent = j.item || "Starting";
-      nowBar.set(fraction(j), j.state === "converting" || fraction(j) == null);
-      nowStats.set(...figures(j));
-    }
-    // the saved ones: add new names at the end, never rebuild (an open list stays open and scrolled)
-    const list = j.finished || [];
-    done.hidden = !list.length;
-    doneCount.textContent = String(list.length);
-    for (const it of list) {
-      if (shownItems.has(it.i)) continue;
-      shownItems.add(it.i);
-      const li = h("li", { class: "saved-item" }, icon("check"), h("span", { class: "nm", text: it.t }), h("span", { class: "no", text: String(it.i) }));
-      doneList.append(li);
-      if (active) pulse(li, "bump");
+    box.hidden = !hasList;
+    if (hasList) {
+      count.textContent = String(j.items.length);
+      for (const it of j.items) {
+        let r = rows.get(it.i);
+        if (!r) { r = itemRow(it, (kind, i) => act("item", { index: i, action: kind })); rows.set(it.i, r); list.append(r.el); }
+        r.set(it, j);
+      }
+      if (!active && shownState === null) box.open = false; // a finished playlist loads closed
     }
 
     // The buttons only change when the state does. Rebuilding them on every update would swallow hover and clicks.
@@ -134,8 +168,14 @@ export function jobCard(j, refresh) {
       actions.append(
         button("Try again", { ico: "retry", cls: "btn small", onclick: () => act("retry") }),
         button("", { ico: "x", cls: "icon-btn", title: "Remove from list", onclick: () => act("remove") }));
+    } else if (j.state === "paused") {
+      actions.append(
+        button("Continue", { ico: "play", cls: "btn small", onclick: () => act("resume") }),
+        button("Cancel", { ico: "x", cls: "btn small ghost", onclick: () => act("cancel") }));
     } else {
-      actions.append(button("Cancel", { ico: "x", cls: "btn small ghost", onclick: () => act("cancel") }));
+      actions.append(
+        button("Pause", { ico: "pause", cls: "btn small ghost", onclick: () => act("pause") }),
+        button("Cancel", { ico: "x", cls: "btn small ghost", onclick: () => act("cancel") }));
     }
   }
   draw(j);

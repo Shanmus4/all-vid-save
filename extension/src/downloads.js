@@ -1,6 +1,6 @@
 // Download manager: owns the list of jobs, talks to the helper, keeps the list in storage.
-import { startJob, cancelJob, onHelperMessage, openPath } from "./helper.js";
-import { newJob, findDuplicate, applyMessage, trim, markInterrupted, FINISHED } from "./jobs-model.js";
+import { startJob, cancelJob, pauseJob, resumeJob, itemJob, onHelperMessage, openPath } from "./helper.js";
+import { newJob, itemsFrom, findDuplicate, applyMessage, trim, markInterrupted, FINISHED } from "./jobs-model.js";
 import { loadSettings, pickHeight } from "./settings.js";
 import { isHttp } from "./media.js";
 
@@ -52,6 +52,7 @@ function launch(job, settings) {
     startJob(job.id, {
       url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined, playlist: job.playlist || undefined,
       title: job.title, folder: settings.folder, bySite: settings.bySite, site: job.site,
+      items: job.items?.map(({ i, t, u }) => ({ i, t, u })),
     });
   } catch (e) {
     applyMessage(job, { type: "error", code: e.code || "no_helper", message: e.message });
@@ -59,7 +60,7 @@ function launch(job, settings) {
 }
 
 /** item: {url, referer, title, pageUrl, poster}. Returns the job (new or the one already running). */
-export async function download({ item, mode, height, info, playlist }) {
+export async function download({ item, mode, height, info, playlist, items }) {
   await ready;
   if (!item || !isHttp(item.url)) throw Object.assign(new Error("Not a web address."), { code: "bad_request" });
   if (!MODES.includes(mode)) mode = "video";
@@ -70,7 +71,9 @@ export async function download({ item, mode, height, info, playlist }) {
   if (dup) return { job: dup, duplicate: true };
   const id = "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const job = newJob({ id, title: String(item.title || "video").slice(0, 200), site: item.site || siteOf(item.pageUrl || item.url), mode,
-    height: h, url: item.url, referer: isHttp(item.referer) ? item.referer : null, thumb: isHttp(item.poster) ? item.poster : null, playlist });
+    height: h, url: item.url, referer: isHttp(item.referer) ? item.referer : null, thumb: isHttp(item.poster) ? item.poster : null, playlist, items: playlist ? (items || info?.items) : null });
+  const q = info?.heights?.find((x) => x.h === h) || info?.heights?.[0];
+  job.expected = (VIDEO_MODES.includes(mode) ? q?.sizes?.[mode] ?? q?.size : info?.audio_sizes?.[mode]) || null; // for the card while nothing has downloaded yet
   jobs.unshift(job);
   launch(job, settings);
   await flush();
@@ -91,13 +94,35 @@ export async function cancel(id) {
   setTimeout(() => { if (!FINISHED.has(j.state)) { applyMessage(j, { type: "cancelled" }); flush(); } }, 6000);
 }
 
+export async function pause(id) {
+  await ready;
+  const j = jobs.find((x) => x.id === id);
+  if (!j || !["running", "converting", "queued"].includes(j.state)) return;
+  pauseJob(id);
+}
+
+export async function resume(id) {
+  await ready;
+  const j = jobs.find((x) => x.id === id);
+  if (!j || j.state !== "paused") return;
+  resumeJob(id);
+}
+
+/** One video of a playlist: skip it, or put a skipped or failed one back in line. */
+export async function itemAction(id, index, action) {
+  await ready;
+  const j = jobs.find((x) => x.id === id);
+  if (!j || FINISHED.has(j.state) || !j.items || !["skip", "retry"].includes(action)) return;
+  itemJob(id, index, action);
+}
+
 export async function retry(id) {
   await ready;
   const old = jobs.find((x) => x.id === id);
   if (!old || !FINISHED.has(old.state) || old.state === "done") return null;
   jobs = jobs.filter((x) => x !== old);
   return download({ item: { url: old.url, referer: old.referer, title: old.title, pageUrl: old.referer || old.url, site: old.site, poster: old.thumb },
-    mode: old.mode, height: old.height, playlist: old.playlist });
+    mode: old.mode, height: old.height, playlist: old.playlist, items: old.items?.map(({ i, t, u, d }) => ({ i, t, u, d })) });
 }
 
 export async function remove(id) {

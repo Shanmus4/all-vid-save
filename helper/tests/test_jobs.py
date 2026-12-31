@@ -72,5 +72,108 @@ class CancelTests(unittest.TestCase):
         self.assertEqual(left, [])
 
 
+# A fake yt-dlp that really "downloads" for about a second, prints progress, then writes the file and reports it.
+SLOW = """#!/bin/sh
+home=""; out=""; rep=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -P) case "$2" in home:*) home="${2#home:}";; esac; shift;;
+    -o) out="$2"; shift;;
+    --print-to-file) rep="$3"; shift; shift;;
+  esac
+  shift
+done
+n=0
+while [ $n -lt 10 ]; do
+  echo "AVSP|$((n*10))|100|NA|5|1"
+  sleep 0.1
+  n=$((n+1))
+done
+name=$(printf '%s' "$out" | sed 's/%(ext)s/mp4/')
+mkdir -p "$(dirname "$home/$name")"
+printf 'data' > "$home/$name"
+echo "$home/$name" >> "$rep"
+"""
+
+
+class PauseSkipTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["AVS_DOWNLOADS_ROOT"] = self.tmp.name
+        fake = Path(self.tmp.name) / "fake-ytdlp"
+        fake.write_text(SLOW)
+        fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+        self._orig = tools.find_tool
+        tools.find_tool = lambda name: str(fake) if name == "yt-dlp" else self._orig(name)
+        self.events = []
+        self.jobs = jobs_mod.Jobs(self.events.append)
+
+    def tearDown(self):
+        tools.find_tool = self._orig
+        os.environ.pop("AVS_DOWNLOADS_ROOT", None)
+        self.tmp.cleanup()
+
+    def _wait_for(self, kind, timeout=10, **match):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if any(e.get("type") == kind and all(e.get(k) == v for k, v in match.items()) for e in self.events):
+                return True
+            time.sleep(0.05)
+        return False
+
+    def _start(self, *args, **kw):
+        t = threading.Thread(target=self.jobs.download, args=args, kwargs=kw)
+        t.start()
+        return t
+
+    def test_pause_stops_the_work_and_resume_finishes_it(self):
+        t = self._start("p1", "https://example.com/v", None, "video", None, "Clip", "AllVidSave", None)
+        self.assertTrue(self._wait_for("progress"))
+        self.jobs.pause("p1")
+        self.assertTrue(self._wait_for("paused"))
+        count = len(self.events)
+        time.sleep(0.6)
+        self.assertEqual(len(self.events), count, "nothing may run or report while paused")
+        self.assertFalse(any(e.get("type") == "done" for e in self.events))
+        self.jobs.resume("p1")
+        self.assertTrue(self._wait_for("done"))
+        t.join(timeout=5)
+        self.assertTrue(any(e.get("type") == "resumed" for e in self.events))
+
+    def test_cancel_while_paused_ends_the_job(self):
+        t = self._start("p2", "https://example.com/v", None, "video", None, "Clip", "AllVidSave", None)
+        self.assertTrue(self._wait_for("progress"))
+        self.jobs.pause("p2")
+        self.assertTrue(self._wait_for("paused"))
+        self.jobs.cancel("p2")
+        self.assertTrue(self._wait_for("cancelled"))
+        t.join(timeout=5)
+        self.assertFalse(t.is_alive())
+
+    def test_playlist_runs_one_video_at_a_time_and_a_skip_leaves_one_out(self):
+        items = [(1, "One", "https://example.com/1"), (2, "Two", "https://example.com/2"), (3, "Three", "https://example.com/3")]
+        t = self._start("p3", "https://example.com/list", None, "video", None, "My list", "AllVidSave", None, True, items=items)
+        self.assertTrue(self._wait_for("item", index=1, state="running"))
+        self.jobs.item_action("p3", 2, "skip")  # not started yet: it is simply left out
+        self.assertTrue(self._wait_for("item", index=1, state="done"))
+        self.assertTrue(self._wait_for("item", index=3, state="running"))
+        self.jobs.item_action("p3", 3, "skip")  # running: stopped and left out
+        self.assertTrue(self._wait_for("item", index=3, state="skipped"))
+        self.assertTrue(self._wait_for("done"))
+        t.join(timeout=5)
+        done = [e for e in self.events if e.get("type") == "done"][0]
+        self.assertEqual(done["count"], 1)
+        folder = Path(self.tmp.name) / "AllVidSave" / "My list"
+        self.assertEqual([p.name for p in folder.iterdir()], ["001 - One.mp4"])
+
+    def test_playlist_shows_the_video_it_is_on(self):
+        items = [(1, "One", "https://example.com/1")]
+        t = self._start("p4", "https://example.com/list", None, "video", None, "L", "AllVidSave", None, True, items=items)
+        self.assertTrue(self._wait_for("done"))
+        t.join(timeout=5)
+        prog = [e for e in self.events if e.get("type") == "progress"]
+        self.assertTrue(prog and all(e["index"] == 1 and e["item"] == "One" for e in prog))
+
+
 if __name__ == "__main__":
     unittest.main()

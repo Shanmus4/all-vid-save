@@ -106,6 +106,10 @@ export function startJob(jobId, fields) {
   p.postMessage({ ...fields, type: "download", id: jobId });
 }
 
+export function pauseJob(jobId) { if (port) port.postMessage({ type: "pause", id: jobId }); }
+export function resumeJob(jobId) { if (port) port.postMessage({ type: "resume", id: jobId }); }
+export function itemJob(jobId, index, action) { if (port) port.postMessage({ type: "item", id: jobId, index, action }); }
+
 export function cancelJob(jobId) {
   if (!port) return;
   port.postMessage({ type: "cancel", id: jobId });

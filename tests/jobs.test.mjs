@@ -109,3 +109,44 @@ test("playlist remembers each finished video and reports overall progress", () =
   assert.deepEqual(job.finished.map((f) => f.t), ["One", "Two"]);
   assert.equal(j.overall(mk()), null); // a single video has no overall bar
 });
+
+const items3 = () => [1, 2, 3].map((i) => ({ i, t: "V" + i, u: "https://a.com/" + i, d: 60 }));
+
+test("playlist with items tracks each video, pause and resume", () => {
+  const job = mk({ playlist: true, items: items3() });
+  assert.deepEqual(job.items.map((x) => x.state), ["queued", "queued", "queued"]);
+  j.applyMessage(job, { type: "item", index: 1, state: "running" });
+  j.applyMessage(job, { type: "progress", phase: "download", index: 1, count: 3, item: "V1", done: 50, total: 100 });
+  assert.equal(j.overall(job), 0.5 / 3);
+  j.applyMessage(job, { type: "paused" });
+  assert.equal(job.state, "paused");
+  assert.equal(j.applyMessage(job, { type: "progress", phase: "download", done: 90, total: 100 }), false); // a late line does not undo it
+  assert.equal(job.state, "paused");
+  j.applyMessage(job, { type: "resumed" });
+  assert.equal(job.state, "running");
+  j.applyMessage(job, { type: "item", index: 1, state: "done", size: 1000 });
+  j.applyMessage(job, { type: "item", index: 2, state: "skipped" });
+  assert.equal(j.overall(job), 1 / 2); // the skipped one is no longer part of the work
+  j.applyMessage(job, { type: "item", index: 3, state: "running" });
+  assert.equal(job.item, "V3");
+  assert.deepEqual(j.playlistSizes(job), { sum: 1000, guess: 2000 });
+});
+
+test("a failed video keeps its message and a retry puts it back", () => {
+  const job = mk({ playlist: true, items: items3() });
+  j.applyMessage(job, { type: "item", index: 2, state: "error", message: "The video is not available any more." });
+  assert.equal(job.items[1].message, "The video is not available any more.");
+  j.applyMessage(job, { type: "item", index: 2, state: "queued" });
+  assert.equal(job.items[1].state, "queued");
+  assert.equal(job.items[1].message, null);
+  assert.equal(j.applyMessage(job, { type: "item", index: 99, state: "done" }), false);
+});
+
+test("a paused job counts as unfinished and is stopped by a browser restart", () => {
+  const job = mk();
+  j.applyMessage(job, { type: "paused" });
+  assert.ok(j.ACTIVE.has(job.state) && !j.FINISHED.has(job.state));
+  assert.equal(j.findDuplicate([job], { url: job.url, mode: "video", height: 720 }), job);
+  assert.ok(j.markInterrupted([job]));
+  assert.equal(job.state, "error");
+});
