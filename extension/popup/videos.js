@@ -4,6 +4,7 @@ import { formatBytes, formatDuration, isHttp, betterTitle, tagOf } from "../src/
 import { pickHeight } from "../src/settings.js";
 import { createQueue } from "../src/queue.js";
 import { attachPreview } from "./preview.js";
+import { dropdown, closeMenus } from "./menu.js";
 
 const BLOCKING = { drm: 1, login: 1, live: 1 };
 const DRM_TEXT = "This video is copy protected (DRM). All Vid Save cannot save it.";
@@ -11,8 +12,10 @@ const FORMATS = [["video", "MP4"], ["mkv", "MKV"], ["mp3", "MP3"], ["m4a", "M4A"
 const VIDEO_MODES = ["video", "mkv"];
 
 // Look up details two at a time so a page with many videos does not start many programs at once.
-const probes = createQueue(2, ({ card, cb }) =>
-  send("probe", { url: card.url, referer: card.referer }).then((info) => cb(info, null), (err) => cb(null, err)));
+// A card that was removed before its turn comes up is skipped, so a page that changes fast does not queue dead work.
+const probes = createQueue(2, ({ card, cb, dead }) => dead()
+  ? undefined
+  : send("probe", { url: card.url, referer: card.referer }).then((info) => cb(info, null), (err) => cb(null, err)));
 
 // What decides whether a card needs redrawing. A grabbed still changes every scan, so it counts once.
 const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.twinOf, c.poster && c.poster.startsWith("data:") ? "still" : c.poster, c.embed, c.drm].join("|");
@@ -23,13 +26,14 @@ export function createCard(card, settings, onAdded, onChange) {
   const dur = h("span", { class: "dur", hidden: true });
   const hint = h("span", { class: "hint", "aria-hidden": "true" });
   const thumb = h("div", { class: "thumb" }, pic, dur, hint);
+  const kind = h("span", { class: "kind", "aria-hidden": "true" });
   const title = h("p", { class: "title" });
   const tag = h("span", { class: "tag" });
   const size = h("span", { class: "size" });
   const meta = h("p", { class: "meta" }, tag, size);
   const controls = h("div", { class: "controls" });
-  const root = h("article", { class: "card" }, h("div", { class: "row" }, thumb, h("div", { class: "grow" }, title, meta)), controls);
-  attachPreview(root, thumb, () => state.card, send);
+  const root = h("article", { class: "card" }, kind, h("div", { class: "row" }, thumb, h("div", { class: "grow" }, title, meta)), controls);
+  const preview = attachPreview(root, thumb, () => state.card, send);
 
   const setPic = (url) => {
     // keep the first picture: grabbed stills differ on every scan and would flicker
@@ -55,7 +59,11 @@ export function createCard(card, settings, onAdded, onChange) {
       || (c.drm || info?.drm ? { code: "drm", message: DRM_TEXT }
         : info?.is_live ? { code: "live", message: "This is a live stream. It can be saved after it ends." } : null);
     const isList = !!info?.playlist || c.kind === "playlist";
+    closeMenus(root); // an open list would point at a button that is about to be rebuilt
     root.classList.toggle("playlist", isList);
+    // top right: what this card is. A video, a playlist and a sound each have their own mark.
+    const sort = isList ? "list" : c.kind === "audio" || (info && info.has_video === false) ? "music" : "film";
+    if (kind.dataset.sort !== sort) { kind.dataset.sort = sort; kind.replaceChildren(icon(sort)); kind.title = { list: "Playlist", music: "Sound only", film: "Video" }[sort]; }
     title.textContent = isList ? (info?.title || "Playlist") : betterTitle(c.title, info?.title);
     if (isList && !pic.dataset.src && !pic.dataset.list) { pic.dataset.list = "1"; pic.replaceChildren(icon("list")); }
     setPic(c.poster || info?.thumbnail);
@@ -65,7 +73,8 @@ export function createCard(card, settings, onAdded, onChange) {
     dur.textContent = seconds;
     dur.hidden = !seconds;
     const best = info?.heights?.[0];
-    const bytes = isList ? "" : formatBytes(c.size || best?.size);
+    const picked = info?.heights?.find((q) => q.h === state.height);
+    const bytes = isList ? "" : formatBytes(c.size || (VIDEO_MODES.includes(state.mode) ? picked?.size : null) || best?.size);
     tag.textContent = tagOf({ kind: c.kind, url: c.url, mime: c.mime, embed: c.embed, info });
     tag.dataset.tag = tag.textContent.toLowerCase();
     size.textContent = bytes;
@@ -80,10 +89,10 @@ export function createCard(card, settings, onAdded, onChange) {
     if (audioOnly && VIDEO_MODES.includes(state.mode)) state.mode = "mp3";
     if (noAudio && !VIDEO_MODES.includes(state.mode)) state.mode = "video";
 
-    const fmt = h("select", { class: "select fmt", "aria-label": "Save as", onchange: () => { state.mode = fmt.value; draw(); } },
-      ...FORMATS.map(([v, label]) => h("option", { value: v, text: label, selected: state.mode === v,
-        disabled: (VIDEO_MODES.includes(v) && audioOnly) || (!VIDEO_MODES.includes(v) && noAudio) })));
-    controls.append(fmt);
+    const fmt = dropdown({ cls: "fmt", label: "Save as", value: state.mode, onChange: (v) => { state.mode = v; draw(); },
+      options: FORMATS.map(([value, label]) => ({ value, label,
+        disabled: (VIDEO_MODES.includes(value) && audioOnly) || (!VIDEO_MODES.includes(value) && noAudio) })) });
+    controls.append(fmt.el);
 
     if (isList) {
       controls.append(h("span", { class: "spacer" }));
@@ -103,22 +112,15 @@ export function createCard(card, settings, onAdded, onChange) {
 
   function qualitySelect() {
     const hs = state.info?.heights || [];
-    const sel = h("select", { class: "select quality", "aria-label": "Quality", onchange: () => { state.height = sel.value ? Number(sel.value) : null; } });
-    if (!hs.length) {
-      sel.append(h("option", { value: "", text: "Original quality" }));
-      sel.disabled = true;
-      return sel;
-    }
+    if (!hs.length) return dropdown({ cls: "quality", label: "Quality", value: "", options: [{ value: "", label: "Original quality" }], disabled: true }).el;
     if (state.height == null) state.height = pickHeight(hs, settings.quality);
-    for (const q of hs) {
-      const bits = [q.h + "p", q.size ? formatBytes(q.size) : ""].filter(Boolean);
-      sel.append(h("option", { value: String(q.h), text: bits.join(" · "), selected: q.h === state.height }));
-    }
-    return sel;
+    return dropdown({ cls: "quality", label: "Quality", value: state.height,
+      options: hs.map((q) => ({ value: q.h, label: q.h + "p", hint: q.size ? formatBytes(q.size) : "" })),
+      onChange: (v) => { state.height = Number(v); draw(); } }).el;
   }
 
   async function save() {
-    if (state.busy) return;
+    if (state.busy || state.dead) return;
     state.busy = true; draw();
     try {
       const isList = !!state.info?.playlist;
@@ -139,7 +141,8 @@ export function createCard(card, settings, onAdded, onChange) {
 
   function startProbe(front) {
     if (state.card.drm) return; // the page already says the player is locked: no need to ask yt-dlp
-    probes.add({ card: state.card, cb: (info, err) => {
+    probes.add({ card: state.card, dead: () => state.dead, cb: (info, err) => {
+      if (state.dead) return;
       if (info) state.info = info; else state.err = err;
       draw();
       onChange?.();
@@ -150,6 +153,8 @@ export function createCard(card, settings, onAdded, onChange) {
   startProbe();
   return {
     el: root,
+    // The card left the page (reload, new video): stop its preview, close its menus, and ignore late answers.
+    destroy() { state.dead = true; preview.stop(); closeMenus(root); },
     // Sync asks again for a card whose lookup failed, so a page that was not ready gets a second chance.
     recheck() { if (state.err) { state.err = null; draw(); startProbe(true); } },
     // The page is scanned every few seconds. Redrawing a card that did not change would close its open menus.

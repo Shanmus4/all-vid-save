@@ -9,7 +9,7 @@ AUDIO_MODES = ("mp3", "m4a")
 PROGRESS_PREFIX = "AVSP"
 POST_PREFIX = "AVSQ"
 _NUM = r"(?:\d+(?:\.\d+)?|NA)"
-_PROGRESS_RE = re.compile(r"^%s\|(%s)\|(%s)\|(%s)\|(%s)\|(%s)(?:\|(%s)\|(%s))?$" % ((PROGRESS_PREFIX,) + (_NUM,) * 7))
+_PROGRESS_RE = re.compile(r"^%s\|(%s)\|(%s)\|(%s)\|(%s)\|(%s)(?:\|(%s)\|(%s)(?:\|(.*))?)?$" % ((PROGRESS_PREFIX,) + (_NUM,) * 7))
 PLAYLIST_MAX = 200  # a playlist download takes at most this many items, so one press cannot fill a disk
 
 BASE_ARGS = [
@@ -46,7 +46,7 @@ def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file,
         "--progress-template",
         "download:%s|%%(progress.downloaded_bytes)s|%%(progress.total_bytes)s|"
         "%%(progress.total_bytes_estimate)s|%%(progress.speed)s|%%(progress.eta)s|"
-        "%%(info.playlist_index)s|%%(info.n_entries)s" % PROGRESS_PREFIX,
+        "%%(info.playlist_index)s|%%(info.n_entries)s|%%(info.title)s" % PROGRESS_PREFIX,
         "--progress-template", "postprocess:%s|%%(progress.postprocessor)s" % POST_PREFIX,
         "--print-to-file", "after_move:%(filepath)s", str(done_file),
     ]
@@ -74,10 +74,13 @@ def parse_progress(line):
     line = line.strip()
     m = _PROGRESS_RE.match(line)
     if m:
-        done, total, est, speed, eta, index, count = (_num(g) if g else None for g in m.groups())
+        done, total, est, speed, eta, index, count = (_num(g) if g else None for g in m.groups()[:7])
         out = {"phase": "download", "done": done, "total": total or est, "speed": speed, "eta": eta}
         if index and count and count > 1:
             out["index"], out["count"] = int(index), int(count)
+            name = (m.group(8) or "").strip()
+            if name and name != "NA":
+                out["item"] = name[:120]  # the video being saved now, so the popup can name it
         return out
     if line.startswith(POST_PREFIX + "|"):
         return {"phase": "convert", "step": line.split("|", 1)[1][:40]}
@@ -91,6 +94,8 @@ def _clean_url(value):
 def _summarize_playlist(info):
     entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)]
     count = info.get("playlist_count") if isinstance(info.get("playlist_count"), int) else len(entries)
+    if not entries and not count:  # a feed or page with nothing in it (for example a signed out home page)
+        return {"error": "unsupported"}
     thumb = _clean_url(info.get("thumbnail"))
     if not thumb:
         for e in entries:

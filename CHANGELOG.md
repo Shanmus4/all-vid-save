@@ -2,6 +2,18 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.2.2
+
+- Own dropdown menus for format, quality and settings (no native menus), with arrow keys and Escape.
+- Each card has a small mark in its top right corner: video, playlist or sound only.
+- The Settings button turns into Close while Settings is open.
+- Playlist downloads show one bar for the whole list, the video being saved now with its own bar, and a list of the ones already saved.
+- Download cards keep a fixed size while speed and time left change.
+- Hover preview plays up to 10 seconds and loops.
+- A playlist address that holds no videos (for example a signed out home feed) is no longer shown as a playlist.
+- Motion: cards, menus, views, switches and removals now move in and out.
+- Safer when a page reloads or changes video: old cards stop their preview and their lookups, and a replaced tab drops its list.
+
 ## 0.2.1 (2026-12-31)
 - Fix: the page scan crashed inside every page (a helper function was outside the part Chrome copies into the page), so no video was found. Now covered by a test that runs the scan the way Chrome does.
 - Sync is renamed Reload. The empty message has a plain icon, no green disc.

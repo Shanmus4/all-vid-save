@@ -123,6 +123,14 @@ class PlaylistAndFormatTests(unittest.TestCase):
         self.assertNotIn("index", y.parse_progress("AVSP|10|100|NA|5|3|1|1"))  # one item is not a playlist
         self.assertEqual(y.parse_progress("AVSP|10|100|NA|5|3")["done"], 10.0)  # old short form still reads
 
+    def test_progress_names_the_current_item(self):
+        p = y.parse_progress("AVSP|10|100|NA|5|3|2|7|Part 2 | the sequel")
+        self.assertEqual((p["index"], p["item"]), (2, "Part 2 | the sequel"))
+        self.assertNotIn("item", y.parse_progress("AVSP|10|100|NA|5|3|2|7|NA"))
+
+    def test_empty_playlist_page_is_not_a_playlist(self):
+        self.assertEqual(y.summarize_info({"_type": "playlist", "title": "recommended", "entries": []}), {"error": "unsupported"})
+
     def test_playlist_summary(self):
         s = y.summarize_info({"_type": "playlist", "title": "Mix", "playlist_count": 19, "extractor_key": "YoutubeTab",
                               "entries": [{"title": "A", "duration": 10, "thumbnails": [{"url": "https://i/x.jpg"}]}, {"title": "B"}]})

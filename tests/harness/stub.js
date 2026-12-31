@@ -39,8 +39,8 @@ let jobs = scenario === "jobs" ? [
   { id: "j3", title: "Podcast episode", mode: "mp3", height: null, state: "done", size: 5100000, path: "/x/a.mp3", name: "a.mp3", createdAt: 3 },
   { id: "j4", title: "Secret show", mode: "video", height: 720, state: "error", error: { code: "drm", message: "This video is copy protected (DRM). All Vid Save cannot save it." }, createdAt: 2 },
   { id: "j5", title: "Unknown size", mode: "video", height: null, state: "running", done: 3e6, total: null, createdAt: 1 },
-  { id: "j6", title: "Year in Search (unofficial)", mode: "mkv", height: 1080, state: "running", playlist: true, index: 3, count: 19, done: 20e6, total: 80e6, speed: 2.1e6, eta: 30, createdAt: 6 },
-  { id: "j7", title: "Road trip mix", mode: "video", height: 720, state: "done", playlist: true, index: 12, count: 12, size: 640e6, path: "/x/Road trip mix", name: "Road trip mix", createdAt: 0 },
+  { id: "j6", title: "Year in Search (unofficial)", mode: "mkv", height: 1080, state: "running", playlist: true, index: 3, count: 19, item: "Season 13 | Episode 3: The Finale Challenge", finished: [{ i: 1, t: "Season 13 | Episode 1" }, { i: 2, t: "Season 13 | Episode 2: Mystery Box" }], done: 20e6, total: 80e6, speed: 2.1e6, eta: 30, createdAt: 6 },
+  { id: "j7", title: "Road trip mix", mode: "video", height: 720, state: "done", playlist: true, index: 12, count: 12, finished: [{ i: 1, t: "Day one" }, { i: 2, t: "Day two" }], size: 640e6, path: "/x/Road trip mix", name: "Road trip mix", createdAt: 0 },
 ] : [];
 let settings = { folder: "AllVidSave", bySite: true, quality: 1080, format: "video", badge: true };
 const delay = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
@@ -67,6 +67,6 @@ const handlers = {
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.2.1" }) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.2.2" }) },
   tabs: { query: async () => [{ id: 1 }] },
 };

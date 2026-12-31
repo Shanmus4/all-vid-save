@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import tools, validate, ytdlp
 
-CLIP_SECONDS = 5
+CLIP_SECONDS = 10
 MAX_CLIP_BYTES = 480 * 1000   # base64 adds a third, and the whole reply must stay under 1 MB
 FIND_TIMEOUT = 45
 CUT_TIMEOUT = 45
@@ -33,8 +33,8 @@ def cut_cmd(ffmpeg, source, out_file, referer=None):
     if referer:
         cmd += ["-headers", "Referer: %s\r\n" % referer]
     return cmd + [
-        "-i", source, "-t", str(CLIP_SECONDS), "-an", "-vf", "scale=-2:200,fps=15",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "34", "-pix_fmt", "yuv420p",
+        "-i", source, "-t", str(CLIP_SECONDS), "-an", "-vf", "scale=-2:180,fps=12",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "36", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", "-fs", str(MAX_CLIP_BYTES), "-y", str(out_file),
     ]
 

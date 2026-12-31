@@ -4,7 +4,7 @@ export const FINISHED = new Set(["done", "error", "cancelled"]);
 
 export function newJob({ id, title, site, mode, height, url, referer, thumb, playlist = false, now = Date.now() }) {
   return { id, title, site, mode, height: height ?? null, url, referer: referer || null, thumb: thumb || null,
-    playlist: !!playlist, index: null, count: null,
+    playlist: !!playlist, index: null, count: null, item: null, finished: [],
     state: "queued", done: 0, total: null, speed: null, eta: null, path: null, name: null, size: null,
     error: null, createdAt: now };
 }
@@ -28,8 +28,12 @@ export function applyMessage(job, msg) {
       } else {
         job.state = "running";
         if (job.playlist && Number.isFinite(msg.index) && Number.isFinite(msg.count)) {
-          if (msg.index !== job.index) { job.done = 0; job.total = null; } // a new item starts: its own bar
+          if (msg.index !== job.index) { // a new item starts: the one before it is finished, and this one gets its own bar
+            if (job.index && job.item) rememberFinished(job, job.index, job.item);
+            job.done = 0; job.total = null;
+          }
           job.index = msg.index; job.count = msg.count;
+          if (msg.item) job.item = String(msg.item).slice(0, 120);
         }
         if (Number.isFinite(msg.done)) job.done = Math.max(job.done || 0, msg.done);
         job.total = Number.isFinite(msg.total) && msg.total > 0 ? msg.total : job.total;
@@ -42,6 +46,7 @@ export function applyMessage(job, msg) {
         eta: null, speed: null });
       if (job.total) job.done = job.total;
       if (job.playlist && Number.isFinite(msg.count)) job.count = msg.count;
+      if (job.playlist && job.index && job.item) rememberFinished(job, job.index, job.item);
       return true;
     case "error":
       job.state = "error";
@@ -53,6 +58,22 @@ export function applyMessage(job, msg) {
     default:
       return false;
   }
+}
+
+export const MAX_FINISHED_NAMES = 200;
+function rememberFinished(job, index, title) {
+  job.finished ??= []; // jobs saved by an older version have no list yet
+  if (job.finished.some((f) => f.i === index)) return;
+  job.finished.push({ i: index, t: String(title).slice(0, 80) });
+  if (job.finished.length > MAX_FINISHED_NAMES) job.finished.shift();
+}
+
+/** Playlist overall progress 0..1: videos already finished plus the share of the one running. Null when not a playlist. */
+export function overall(job) {
+  if (!job.playlist || !job.count) return null;
+  if (job.state === "done") return 1;
+  const own = fraction(job) ?? 0;
+  return Math.min(1, Math.max(0, ((job.index || 1) - 1 + own) / job.count));
 }
 
 /** 0..1, or null when the size is not known. */

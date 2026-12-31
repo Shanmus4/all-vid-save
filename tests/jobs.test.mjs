@@ -94,3 +94,18 @@ test("a single video job ignores playlist fields", async () => {
   applyMessage(j, { type: "progress", phase: "download", done: 5, total: 10, index: 2, count: 3 });
   assert.equal(j.index, null);
 });
+
+test("playlist remembers each finished video and reports overall progress", () => {
+  const job = mk({ playlist: true });
+  j.applyMessage(job, { type: "progress", phase: "download", index: 1, count: 4, item: "One", done: 50, total: 100 });
+  assert.equal(job.item, "One");
+  assert.equal(j.overall(job), 0.125); // 0 finished + half of the first, out of 4
+  j.applyMessage(job, { type: "progress", phase: "download", index: 2, count: 4, item: "Two", done: 10, total: 100 });
+  assert.deepEqual(job.finished, [{ i: 1, t: "One" }]);
+  j.applyMessage(job, { type: "progress", phase: "download", index: 2, count: 4, item: "Two", done: 20, total: 100 });
+  assert.equal(job.finished.length, 1); // the same item twice is not listed twice
+  j.applyMessage(job, { type: "done", path: "/x", name: "list", size: 5, count: 4 });
+  assert.equal(j.overall(job), 1);
+  assert.deepEqual(job.finished.map((f) => f.t), ["One", "Two"]);
+  assert.equal(j.overall(mk()), null); // a single video has no overall bar
+});

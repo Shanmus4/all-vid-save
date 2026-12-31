@@ -4,6 +4,8 @@ import { jobCard, jobsEmpty, clearButton } from "./jobs.js";
 import { renderSettings } from "./settings-panel.js";
 import { FINISHED } from "../src/jobs-model.js";
 import { visibleCardIds } from "../src/media.js";
+import { enter, leave, panelIn } from "./motion.js";
+import { closeMenus } from "./menu.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -14,7 +16,8 @@ const els = {
   head: $("head"), headTitle: $("head-title"), headSub: $("head-sub"),
   jobList: $("job-list"), jobEmpty: $("job-empty"), settingsBtn: $("btn-settings"), syncBtn: $("btn-sync"), tabs: $("tabs"),
 };
-els.settingsBtn.append(icon("sliders"));
+// two icons stacked in one button: the sliders turn into a cross while Settings is open
+els.settingsBtn.append(h("span", { class: "swap" }, icon("sliders"), icon("x")));
 els.syncBtn.append(icon("sync"));
 
 let settings;
@@ -26,13 +29,6 @@ let lastCards = [];
 let lastSupported = true;
 const counts = { videos: 0, minors: 0, running: 0, jobs: 0 };
 let pollTimer = null;
-
-// A new card slides in once. The class is removed afterwards so moving the card never replays it.
-function enter(el, n) {
-  el.style.setProperty("--n", String(Math.min(n, 6)));
-  el.classList.add("enter");
-  el.addEventListener("animationend", () => el.classList.remove("enter"), { once: true });
-}
 
 // The big line under the tabs says the one thing that matters on this view.
 function paintHead() {
@@ -50,8 +46,11 @@ function paintHead() {
   els.headSub.textContent = sub;
 }
 
+const ORDER = { videos: 0, downloads: 1 };
 function show(next) {
+  const before = view;
   view = next;
+  closeMenus();
   const isSet = next === "settings";
   els.panelVideos.hidden = next !== "videos";
   els.panelDownloads.hidden = next !== "downloads";
@@ -59,12 +58,19 @@ function show(next) {
   els.tabs.hidden = isSet;
   els.syncBtn.hidden = isSet;
   els.tabs.style.setProperty("--i", next === "downloads" ? "1" : "0");
-  els.settingsBtn.setAttribute("aria-pressed", String(isSet));
+  els.settingsBtn.setAttribute("aria-expanded", String(isSet));
+  els.settingsBtn.setAttribute("aria-label", isSet ? "Close settings" : "Settings");
+  els.settingsBtn.title = isSet ? "Close" : "Settings";
   for (const [tab, name] of [[els.tabVideos, "videos"], [els.tabDownloads, "downloads"]]) {
     tab.setAttribute("aria-selected", String(next === name));
     tab.tabIndex = next === name ? 0 : -1;
   }
   paintHead();
+  if (next !== before) {
+    document.querySelector("main").scrollTop = 0; // each view opens at its top
+    const panel = isSet ? els.panelSettings : next === "downloads" ? els.panelDownloads : els.panelVideos;
+    panelIn(panel, isSet ? { dy: 14 } : before === "settings" ? { dy: -8 } : { dx: ORDER[next] > ORDER[before] ? 18 : -18 });
+  }
   if (next === "downloads") loadJobs();
   schedule();
 }
@@ -99,13 +105,16 @@ async function loadVideos() {
   try {
     res = await send("cards", { tabId });
   } catch (e) {
+    for (const c of videoCards.values()) c.destroy();
+    videoCards.clear();
     els.videoList.replaceChildren();
+    els.minorList.replaceChildren();
     els.videoEmpty.replaceChildren(emptyState({ ico: "alert", title: "Could not look at this page", text: e.message,
       action: button("Try again", { cls: "btn small", onclick: loadVideos }) }));
     return;
   }
   const ids = new Set(res.cards.map((c) => c.id));
-  for (const [id, c] of videoCards) if (!ids.has(id)) { c.el.remove(); videoCards.delete(id); }
+  for (const [id, c] of videoCards) if (!ids.has(id)) { c.destroy(); leave(c.el); videoCards.delete(id); }
   for (const card of res.cards) {
     const made = videoCards.get(card.id);
     if (made) made.update(card);
@@ -166,7 +175,8 @@ async function loadJobs() {
   els.count.hidden = !active;
   els.count.textContent = String(active);
   const ids = new Set(jobs.map((j) => j.id));
-  for (const [id, c] of jobCards) if (!ids.has(id)) { c.el.remove(); jobCards.delete(id); }
+  let gone = 0;
+  for (const [id, c] of jobCards) if (!ids.has(id)) { leave(c.el, { delay: gone++ * 40 }); jobCards.delete(id); }
   let prev = null;
   for (const j of jobs) {
     let c = jobCards.get(j.id);
@@ -196,6 +206,9 @@ els.tabs.addEventListener("keydown", (e) => {
   show(next);
   (next === "videos" ? els.tabVideos : els.tabDownloads).focus();
   e.preventDefault();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && view === "settings" && !document.querySelector(".dd-menu:not(.closing)")) show("videos");
 });
 els.settingsBtn.addEventListener("click", () => {
   if (view === "settings") return show("videos");

@@ -12,6 +12,8 @@ chrome.webRequest.onHeadersReceived.addListener(onHeaders, { urls: ["<all_urls>"
 chrome.webNavigation.onCommitted.addListener(onCommitted);
 chrome.webNavigation.onHistoryStateUpdated.addListener(onHistory);
 chrome.tabs.onRemoved.addListener((tabId) => dropTab(tabId));
+// A tab swapped for another (pre-rendered pages): the old tab's list must not live on.
+chrome.tabs.onReplaced.addListener((added, removed) => dropTab(removed));
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.settings) refreshBadges();
 });
