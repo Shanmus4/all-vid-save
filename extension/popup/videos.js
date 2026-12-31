@@ -2,26 +2,14 @@
 import { h, button, emptyState, icon, send, toast } from "./dom.js";
 import { formatBytes, formatDuration } from "../src/media.js";
 import { pickHeight } from "../src/settings.js";
+import { createQueue } from "../src/queue.js";
 
 const BLOCKING = { drm: 1, login: 1, live: 1, playlist: 1 };
 const KIND_LABEL = { hls: "Stream", dash: "Stream", file: "Video file", audio: "Audio file", page: "Video on this page" };
 
 // Look up details two at a time so a page with many videos does not start many programs at once.
-const queue = [];
-let running = 0;
-function probeLater(card, cb) {
-  queue.push({ card, cb });
-  pump();
-}
-function pump() {
-  while (running < 2 && queue.length) {
-    const { card, cb } = queue.shift();
-    running++;
-    send("probe", { url: card.url, referer: card.referer })
-      .then((info) => cb(info, null), (err) => cb(null, err))
-      .finally(() => { running--; pump(); });
-  }
-}
+const probes = createQueue(2, ({ card, cb }) =>
+  send("probe", { url: card.url, referer: card.referer }).then((info) => cb(info, null), (err) => cb(null, err)));
 
 export function createCard(card, settings, onAdded) {
   const state = { card, info: null, err: null, mode: settings.format, height: null, busy: false };
@@ -117,11 +105,10 @@ export function createCard(card, settings, onAdded) {
   }
 
   function startProbe(front) {
-    probeLater(state.card, (info, err) => {
+    probes.add({ card: state.card, cb: (info, err) => {
       if (info) state.info = info; else state.err = err;
       draw();
-    });
-    if (front) queue.unshift(queue.pop());
+    } }, front);
   }
 
   draw();
