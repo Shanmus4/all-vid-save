@@ -1,0 +1,160 @@
+"""Run and track yt-dlp jobs: probe, download, cancel."""
+import json
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+
+from . import tools, validate, ytdlp
+
+MAX_PARALLEL = 3
+MIN_FREE_BYTES = 300 * 1000 * 1000
+PROBE_TIMEOUT = 75
+
+
+class Jobs:
+    def __init__(self, send):
+        self._send = send
+        self._lock = threading.Lock()
+        self._procs = {}
+        self._cancelled = set()
+        self._reserved = set()
+        self._slots = threading.Semaphore(MAX_PARALLEL)
+
+    # ---- probe -------------------------------------------------------
+    def probe(self, req_id, url, referer):
+        exe = tools.find_tool("yt-dlp")
+        if not exe:
+            return self._send({"id": req_id, "type": "error", "code": "no_ytdlp",
+                               "message": "yt-dlp was not found on this Mac."})
+        try:
+            out = subprocess.run(ytdlp.probe_cmd(exe, url, referer), capture_output=True,
+                                 timeout=PROBE_TIMEOUT, env=tools.tool_env(), stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return self._send({"id": req_id, "type": "error", "code": "network",
+                               "message": "The site took too long to answer."})
+        if out.returncode != 0:
+            code, msg = ytdlp.classify_error(out.stderr.decode("utf-8", "replace")[-1500:])
+            return self._send({"id": req_id, "type": "error", "code": code, "message": msg})
+        try:
+            info = json.loads(out.stdout.decode("utf-8", "replace"))
+        except ValueError:
+            return self._send({"id": req_id, "type": "error", "code": "unsupported",
+                               "message": "Could not read this video's details."})
+        summary = ytdlp.summarize_info(info)
+        if summary.get("error") == "playlist":
+            return self._send({"id": req_id, "type": "error", "code": "playlist",
+                               "message": "This address is a playlist. Open one video and try again."})
+        self._send({"id": req_id, "type": "info", "info": summary})
+
+    # ---- download ----------------------------------------------------
+    def download(self, job_id, url, referer, mode, height, title, folder, site):
+        exe = tools.find_tool("yt-dlp")
+        if not exe:
+            return self._fail(job_id, "no_ytdlp", "yt-dlp was not found on this Mac.")
+        if mode != "video" and not tools.find_tool("ffmpeg"):
+            return self._fail(job_id, "ffmpeg", "ffmpeg is needed for audio. It was not found.")
+        self._send({"id": job_id, "type": "queued"})
+        self._slots.acquire()
+        tmp = None
+        base = None
+        try:
+            if self._is_cancelled(job_id):
+                return self._send({"id": job_id, "type": "cancelled"})
+            out_dir = validate.resolve_dir(folder, site)
+            if shutil.disk_usage(out_dir).free < MIN_FREE_BYTES:
+                return self._fail(job_id, "disk", "Less than 300 MB free on this Mac.")
+            with self._lock:
+                base = validate.unique_base(out_dir, validate.clean_name(title, "video"))
+                while base in self._reserved:
+                    base += "_"
+                self._reserved.add(base)
+            tmp = Path(tempfile.mkdtemp(prefix=".avs-", dir=out_dir))
+            done_file = tmp / "done.txt"
+            cmd = ytdlp.download_cmd(exe, url, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
+                                     base=base, done_file=done_file, referer=referer)
+            self._run(job_id, cmd, done_file, mode)
+        except validate.InvalidInput as exc:
+            self._fail(job_id, "bad_request", str(exc))
+        except OSError as exc:
+            self._fail(job_id, "disk", "Could not write the file: %s" % exc.strerror)
+        finally:
+            if base:
+                with self._lock:
+                    self._reserved.discard(base)
+            if tmp:
+                shutil.rmtree(tmp, ignore_errors=True)
+            with self._lock:
+                self._procs.pop(job_id, None)
+                self._cancelled.discard(job_id)
+            self._slots.release()
+
+    def _run(self, job_id, cmd, done_file, mode):
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                                env=tools.tool_env(), start_new_session=True)
+        with self._lock:
+            self._procs[job_id] = proc
+        err_lines = []
+        t = threading.Thread(target=self._drain, args=(proc.stderr, err_lines), daemon=True)
+        t.start()
+        last = 0.0
+        import time
+        for raw in proc.stdout:
+            p = ytdlp.parse_progress(raw.decode("utf-8", "replace"))
+            now = time.monotonic()
+            if p and (p["phase"] == "convert" or now - last >= 0.4):
+                last = now
+                self._send(dict(p, id=job_id, type="progress"))
+        proc.wait()
+        t.join(timeout=2)
+        if self._is_cancelled(job_id):
+            return self._send({"id": job_id, "type": "cancelled"})
+        if proc.returncode != 0:
+            code, msg = ytdlp.classify_error("\n".join(err_lines[-12:]))
+            return self._fail(job_id, code, msg)
+        path = self._final_path(done_file)
+        if not path:
+            return self._fail(job_id, "failed", "The download finished but the file is missing.")
+        self._send({"id": job_id, "type": "done", "path": str(path), "name": path.name,
+                    "size": path.stat().st_size})
+
+    @staticmethod
+    def _drain(stream, sink):
+        for raw in stream:
+            sink.append(raw.decode("utf-8", "replace").rstrip())
+            del sink[:-40]
+
+    @staticmethod
+    def _final_path(done_file):
+        try:
+            lines = [l for l in done_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+        except OSError:
+            return None
+        return validate.inside_downloads(lines[-1]) if lines else None
+
+    # ---- cancel ------------------------------------------------------
+    def cancel(self, job_id):
+        with self._lock:
+            self._cancelled.add(job_id)
+            proc = self._procs.get(job_id)
+        if proc and proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    def cancel_all(self):
+        with self._lock:
+            ids = list(self._procs)
+        for job_id in ids:
+            self.cancel(job_id)
+
+    def _is_cancelled(self, job_id):
+        with self._lock:
+            return job_id in self._cancelled
+
+    def _fail(self, job_id, code, message):
+        self._send({"id": job_id, "type": "error", "code": code, "message": message})

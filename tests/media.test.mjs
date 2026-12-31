@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as m from "../extension/src/media.js";
+import { cleanSettings, pickHeight, DEFAULTS } from "../extension/src/settings.js";
+
+const c = (o) => m.classify({ status: 200, ...o });
+
+test("classify: streams and files", () => {
+  assert.equal(c({ url: "https://a.com/x/master.m3u8" }).kind, "hls");
+  assert.equal(c({ url: "https://a.com/x?id=1", mime: "application/vnd.apple.mpegurl; charset=utf-8" }).kind, "hls");
+  assert.equal(c({ url: "https://a.com/m.mpd" }).kind, "dash");
+  assert.equal(c({ url: "https://a.com/v.mp4", size: 5e6 }).kind, "file");
+  assert.equal(c({ url: "https://a.com/v", mime: "video/webm", size: null }).kind, "file");
+  assert.equal(c({ url: "https://a.com/s.mp3", size: 3e6 }).kind, "audio");
+  assert.equal(c({ url: "https://a.com/blob", resourceType: "media" }).kind, "file");
+});
+
+test("classify: things that are not videos", () => {
+  for (const o of [
+    { url: "https://a.com/seg1.ts" }, { url: "https://a.com/a.m4s" },
+    { url: "https://a.com/v", mime: "video/mp2t" },
+    { url: "https://a.com/logo.png", mime: "image/png" },
+    { url: "https://a.com/v.mp4", size: 500 },               // tiny: ad pixel
+    { url: "https://a.com/v.mp4", mime: "text/html" },        // error page named .mp4
+    { url: "https://a.com/v.mp4", status: 404 },
+    { url: "https://a.com/v.mp4", status: 301 },
+    { url: "https://rr1.googlevideo.com/videoplayback?mime=video%2Fmp4", mime: "video/mp4", size: 9e6 },
+    { url: "file:///a.mp4" }, { url: "blob:https://a.com/1" }, { url: "javascript:1" }, { url: "" },
+    { url: "https://a.com/data.json", mime: "application/json" },
+  ]) assert.equal(c(o), null, JSON.stringify(o));
+});
+
+test("dedupeKey ignores ranges and hashes", () => {
+  assert.equal(m.dedupeKey("https://a.com/v.mp4?range=0-99#t=5"), "https://a.com/v.mp4");
+  assert.notEqual(m.dedupeKey("https://a.com/v.mp4?id=1"), m.dedupeKey("https://a.com/v.mp4?id=2"));
+  assert.equal(m.dedupeKey("not a url"), "not a url");
+});
+
+test("parseContentRange", () => {
+  assert.equal(m.parseContentRange("bytes 0-99/5000"), 5000);
+  assert.equal(m.parseContentRange("bytes 0-99/*"), null);
+  assert.equal(m.parseContentRange(undefined), null);
+});
+
+test("addItem dedupes, merges details, caps size", () => {
+  const items = [];
+  assert.equal(m.addItem(items, { url: "https://a.com/v.mp4?range=0-1", size: 10 }), true);
+  assert.equal(m.addItem(items, { url: "https://a.com/v.mp4?range=2-3", size: 20, poster: "https://a.com/p.jpg" }), false);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].size, 20);
+  assert.equal(items[0].poster, "https://a.com/p.jpg");
+  for (let i = 0; i < 100; i++) m.addItem(items, { url: "https://a.com/" + i + ".mp4" });
+  assert.equal(items.length, m.MAX_ITEMS_PER_TAB);
+  assert.ok(items.at(-1).url.endsWith("/99.mp4"));
+});
+
+test("pickTitle", () => {
+  assert.equal(m.pickTitle({ domTitle: "  My  clip ", url: "https://a.com/x.mp4", pageTitle: "P" }), "My clip");
+  assert.equal(m.pickTitle({ url: "https://a.com/Big_Buck_Bunny.mp4", pageTitle: "P" }), "Big Buck Bunny");
+  assert.equal(m.pickTitle({ url: "https://a.com/9f8e7d6c5b4a39281716.mp4", pageTitle: "Page one" }), "Page one");
+  assert.equal(m.pickTitle({ url: "https://a.com/master.m3u8", pageTitle: "Show 1" }), "Show 1");
+  assert.equal(m.pickTitle({ url: "bad", pageTitle: "" }), "video");
+  assert.equal(m.pickTitle({ url: "https://a.com/%E0%A4%A.mp4", pageTitle: "Q" }), "Q"); // bad escape must not throw
+});
+
+test("collapse merges same length, prefers page card", () => {
+  const a = { id: 1, source: "network", kind: "hls", info: { duration: 100, heights: [{ h: 720 }] } };
+  const b = { id: 2, source: "page", kind: "page", info: { duration: 100.9, heights: [{ h: 1080 }, { h: 720 }], thumbnail: "x" } };
+  const d = { id: 3, source: "network", kind: "file", info: { duration: 300 } };
+  const n = { id: 4, source: "network", kind: "file", info: {} };
+  const n2 = { id: 5, source: "network", kind: "file", info: {} };
+  const out = m.collapse([a, b, d, n, n2]);
+  assert.deepEqual(out.map((x) => x.id), [2, 3, 4, 5]);
+});
+
+test("formatters", () => {
+  assert.equal(m.formatBytes(1500000), "1.5 MB");
+  assert.equal(m.formatBytes(120e6), "120 MB");
+  assert.equal(m.formatBytes(0), "");
+  assert.equal(m.formatBytes(NaN), "");
+  assert.equal(m.formatDuration(61), "1:01");
+  assert.equal(m.formatDuration(3725), "1:02:05");
+  assert.equal(m.formatDuration(null), "");
+});
+
+test("settings are cleaned", () => {
+  assert.deepEqual(cleanSettings(null), DEFAULTS);
+  const s = cleanSettings({ folder: " ../..//My:Vids ", quality: 999, format: "exe", bySite: "yes", badge: false });
+  assert.equal(s.folder, "My Vids");
+  assert.ok(!/[\/\\:]/.test(s.folder) && !s.folder.startsWith("."));
+  assert.equal(s.quality, 1080);
+  assert.equal(s.format, "video");
+  assert.equal(s.bySite, true);
+  assert.equal(s.badge, false);
+  assert.equal(cleanSettings({ folder: "///" }).folder, "AllVidSave");
+});
+
+test("pickHeight", () => {
+  const hs = [{ h: 2160 }, { h: 1080 }, { h: 720 }];
+  assert.equal(pickHeight(hs, 1080), 1080);
+  assert.equal(pickHeight(hs, 900), 720);
+  assert.equal(pickHeight(hs, 0), 2160);
+  assert.equal(pickHeight([{ h: 1080 }], 360), 1080);
+  assert.equal(pickHeight([], 720), null);
+});

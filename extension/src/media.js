@@ -1,0 +1,147 @@
+// Pure helpers: decide what counts as a video, tidy addresses, pick names. No Chrome APIs here, so they can be tested.
+
+const SEGMENT_EXT = new Set(["ts", "m4s", "cmfv", "cmfa", "m4f", "mts", "aac_seg"]);
+const FILE_EXT = new Set(["mp4", "m4v", "webm", "mov", "mkv", "flv", "avi", "ogv", "3gp", "wmv", "mpg", "mpeg"]);
+const AUDIO_EXT = new Set(["mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac"]);
+const HLS_MIME = /^(application\/(vnd\.apple\.mpegurl|x-mpegurl)|audio\/(x-)?mpegurl)$/;
+const SEGMENT_MIME = /^(video\/mp2t|video\/iso\.segment|audio\/mp2t|application\/octet-stream-seg)$/;
+const MIN_FILE_BYTES = 100 * 1000; // below this it is an ad pixel or a sound effect, not a video
+// Sites that serve video in tiny chunks. The page address handles these through yt-dlp instead.
+const CHUNK_HOSTS = /(^|\.)googlevideo\.com$/;
+const RANGE_PARAMS = ["range", "bytestart", "byteend", "rn", "rbuf", "bytes"];
+export const MAX_ITEMS_PER_TAB = 60;
+
+export function extOf(url) {
+  try {
+    const name = new URL(url).pathname.split("/").pop() || "";
+    const dot = name.lastIndexOf(".");
+    return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  } catch {
+    return "";
+  }
+}
+
+export function isHttp(url) {
+  return typeof url === "string" && /^https?:\/\//i.test(url) && url.length < 4000;
+}
+
+/** Same media, different byte range or fragment = same key. */
+export function dedupeKey(url) {
+  try {
+    const u = new URL(url);
+    u.hash = "";
+    for (const p of RANGE_PARAMS) u.searchParams.delete(p);
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+export function parseContentRange(value) {
+  const m = /\/(\d+)\s*$/.exec(value || "");
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Look at one response and return {kind, mime, size} or null when it is not a video worth listing.
+ * kind: "hls" | "dash" | "file" | "audio"
+ */
+export function classify({ url, mime = "", size = null, resourceType = "", status = 200 }) {
+  if (!isHttp(url) || (status && (status < 200 || status >= 300))) return null;
+  let host = "";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return null;
+  }
+  if (CHUNK_HOSTS.test(host)) return null;
+  const m = String(mime).split(";")[0].trim().toLowerCase();
+  const ext = extOf(url);
+  if (SEGMENT_EXT.has(ext) || SEGMENT_MIME.test(m)) return null;
+  if (m.startsWith("image/") || m.startsWith("text/html") || m.startsWith("font/") || m === "text/css") return null;
+
+  let kind = null;
+  if (ext === "m3u8" || HLS_MIME.test(m)) kind = "hls";
+  else if (ext === "mpd" || m === "application/dash+xml") kind = "dash";
+  else if (m.startsWith("video/") || FILE_EXT.has(ext)) kind = "file";
+  else if (m.startsWith("audio/") || AUDIO_EXT.has(ext)) kind = "audio";
+  else if (resourceType === "media") kind = "file";
+  if (!kind) return null;
+  // a .mp4 name on an html or json reply is an error page, not a video
+  if (m.startsWith("application/json") || m.startsWith("text/")) return null;
+  if ((kind === "file" || kind === "audio") && size !== null && size < MIN_FILE_BYTES) return null;
+  return { kind, mime: m, size };
+}
+
+/** Add an item to a tab's list. Returns true when the list changed. Keeps the newest MAX_ITEMS_PER_TAB. */
+export function addItem(items, item) {
+  const key = dedupeKey(item.url);
+  const found = items.find((i) => i.key === key);
+  if (found) {
+    if (item.poster && !found.poster) found.poster = item.poster;
+    if (item.title && !found.title) found.title = item.title;
+    if (item.duration && !found.duration) found.duration = item.duration;
+    if (item.size && (!found.size || item.size > found.size)) found.size = item.size;
+    return false;
+  }
+  items.push({ ...item, key });
+  if (items.length > MAX_ITEMS_PER_TAB) items.shift();
+  return true;
+}
+
+const HASHY = /^[a-f0-9_-]{16,}$/i;
+
+/** A readable name for the video. */
+export function pickTitle({ domTitle, url, pageTitle }) {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  if (clean(domTitle).length > 2) return clean(domTitle).slice(0, 200);
+  try {
+    const last = decodeURIComponent(new URL(url).pathname.split("/").pop() || "");
+    const base = clean(last.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_+]+/g, " "));
+    if (base.length > 3 && !HASHY.test(base.replace(/ /g, "")) && !/^(index|master|playlist|manifest|video|stream|chunklist)$/i.test(base)) {
+      return base.slice(0, 200);
+    }
+  } catch {
+    /* fall through to the page title */
+  }
+  return clean(pageTitle).slice(0, 200) || "video";
+}
+
+/**
+ * Two cards that show the same video should be one. Same length (within 1.5 s) and one of them is
+ * from the page address or has more qualities: keep that one. Cards without a length are never merged.
+ */
+export function collapse(cards) {
+  const score = (c) => (c.source === "page" ? 1000 : 0) + (c.info?.heights?.length || 0) * 10 + (c.info?.thumbnail ? 1 : 0);
+  const out = [];
+  for (const c of cards) {
+    const d = c.info?.duration ?? c.duration ?? null;
+    const twin = d == null ? null : out.find((o) => {
+      const od = o.info?.duration ?? o.duration ?? null;
+      return od != null && Math.abs(od - d) <= 1.5 && o.kind !== "audio" && c.kind !== "audio";
+    });
+    if (!twin) out.push(c);
+    else if (score(c) > score(twin)) out[out.indexOf(twin)] = c;
+  }
+  return out;
+}
+
+export function formatBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+  return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + units[i];
+}
+
+export function formatDuration(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return "";
+  const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const two = (x) => String(x).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
+}
+
+/** Pages where there is nothing to look for. */
+export function isScannablePage(url) {
+  return isHttp(url);
+}

@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as j from "../extension/src/jobs-model.js";
+
+const mk = (o = {}) => j.newJob({ id: "a", title: "t", site: "s", mode: "video", height: 720, url: "https://a.com/v", ...o });
+
+test("progress then done", () => {
+  const job = mk();
+  assert.ok(j.applyMessage(job, { type: "progress", phase: "download", done: 50, total: 200, speed: 1e6, eta: 3 }));
+  assert.equal(job.state, "running");
+  assert.equal(j.fraction(job), 0.25);
+  j.applyMessage(job, { type: "progress", phase: "download", done: 40, total: 200 }); // out of order: never goes back
+  assert.equal(job.done, 50);
+  j.applyMessage(job, { type: "progress", phase: "convert", step: "Merger" });
+  assert.equal(job.state, "converting");
+  j.applyMessage(job, { type: "done", path: "/x/a.mp4", name: "a.mp4", size: 10 });
+  assert.equal(job.state, "done");
+  assert.equal(j.fraction(job), 1);
+});
+
+test("finished jobs ignore late messages", () => {
+  const job = mk();
+  j.applyMessage(job, { type: "cancelled" });
+  assert.equal(j.applyMessage(job, { type: "progress", phase: "download", done: 9, total: 10 }), false);
+  assert.equal(job.state, "cancelled");
+});
+
+test("unknown size gives null fraction; bad numbers are ignored", () => {
+  const job = mk();
+  j.applyMessage(job, { type: "progress", phase: "download", done: "x", total: null, speed: NaN, eta: undefined });
+  assert.equal(j.fraction(job), null);
+  assert.equal(job.speed, null);
+});
+
+test("error keeps the plain message", () => {
+  const job = mk();
+  j.applyMessage(job, { type: "error", code: "drm", message: "Copy protected" });
+  assert.deepEqual(job.error, { code: "drm", message: "Copy protected" });
+});
+
+test("duplicate detection", () => {
+  const a = mk();
+  assert.ok(j.findDuplicate([a], { url: "https://a.com/v", mode: "video", height: 720 }));
+  assert.equal(j.findDuplicate([a], { url: "https://a.com/v", mode: "mp3", height: null }), undefined);
+  assert.equal(j.findDuplicate([a], { url: "https://a.com/v", mode: "video", height: 1080 }), undefined);
+  j.applyMessage(a, { type: "done", path: "p", name: "n" });
+  assert.equal(j.findDuplicate([a], { url: "https://a.com/v", mode: "video", height: 720 }), undefined); // may download again
+});
+
+test("trim drops oldest finished first, never a running one", () => {
+  const list = [];
+  for (let i = 0; i < j.MAX_JOBS + 5; i++) {
+    const x = mk({ id: "j" + i }); x.createdAt = i;
+    if (i > 0) x.state = "done";
+    list.push(x);
+  }
+  const out = j.trim(list);
+  assert.equal(out.length, j.MAX_JOBS);
+  assert.ok(out.some((x) => x.id === "j0")); // oldest but still queued
+});
+
+test("markInterrupted", () => {
+  const a = mk(), b = mk({ id: "b" });
+  j.applyMessage(b, { type: "done", path: "p", name: "n" });
+  assert.equal(j.markInterrupted([a, b]), true);
+  assert.equal(a.state, "error");
+  assert.equal(a.error.code, "interrupted");
+  assert.equal(b.state, "done");
+});
+
+test("speed and eta text", () => {
+  assert.equal(j.formatSpeed(2.5e6), "2.5 MB/s");
+  assert.equal(j.formatSpeed(0), "");
+  assert.equal(j.formatEta(30), "30 s left");
+  assert.equal(j.formatEta(150), "3 min left");
+  assert.equal(j.formatEta(-1), "");
+});

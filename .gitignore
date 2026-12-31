@@ -1,0 +1,40 @@
+# downloads and media never go in git
+*.mp4
+*.m4a
+*.mp3
+*.webm
+*.mkv
+*.mov
+*.part
+.avs-*/
+Downloads/
+VideoSaver/
+AllVidSave/
+
+# keys, env, private
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crx
+reference/private/
+
+# generated and machine specific
+__pycache__/
+*.pyc
+node_modules/
+.venv/
+.DS_Store
+*.log
+.claude/
+docs/.tasks.lock
+
+# Private working notes. Kept on this Mac only.
+CLAUDE.md
+docs/TASKS.md
+docs/worklog.md
+docs/archive/
+docs/reference/
+docs/work/*
+!docs/work/T12-cases.md

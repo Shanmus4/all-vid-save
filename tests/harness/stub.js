@@ -1,0 +1,48 @@
+// Fake Chrome for looking at the popup in a normal page. Sample data only (public test names).
+const cards = [
+  { id: "c1", url: "https://example.org/media/big_buck_bunny.m3u8", kind: "hls", source: "network", size: null, poster: null, duration: 596, referer: "https://example.org/watch", pageUrl: "https://example.org/watch", title: "Big Buck Bunny" },
+  { id: "c2", url: "https://example.org/media/clip.mp4", kind: "file", source: "network", size: 18400000, poster: null, duration: 42, referer: "https://example.org/watch", pageUrl: "https://example.org/watch", title: "A very long title for a clip that keeps going on and on so we can see how two lines clamp nicely in the card" },
+  { id: "c3", url: "https://example.org/protected", kind: "page", source: "page", size: null, poster: null, duration: null, referer: null, pageUrl: "https://example.org/watch", title: "Protected show" },
+  { id: "c4", url: "https://example.org/podcast.mp3", kind: "audio", source: "network", size: 5100000, poster: null, duration: 300, referer: null, pageUrl: "https://example.org/watch", title: "podcast" },
+];
+const infos = {
+  c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 2160, size: 900e6 }, { h: 1080, size: 210e6 }, { h: 720, size: 110e6 }, { h: 480, size: 55e6 }] },
+  c2: { title: "clip", duration: 42, has_video: true, has_audio: true, heights: [] },
+  c4: { title: "podcast", duration: 300, has_video: false, has_audio: true, heights: [] },
+};
+const q = new URLSearchParams(location.search);
+const scenario = q.get("s") || "normal";
+let jobs = scenario === "jobs" ? [
+  { id: "j1", title: "Big Buck Bunny", mode: "video", height: 1080, state: "running", done: 84e6, total: 210e6, speed: 3.2e6, eta: 40, createdAt: 5 },
+  { id: "j2", title: "Merging parts", mode: "video", height: 720, state: "converting", done: 1, total: 1, createdAt: 4 },
+  { id: "j3", title: "Podcast episode", mode: "mp3", height: null, state: "done", size: 5100000, path: "/x/a.mp3", name: "a.mp3", createdAt: 3 },
+  { id: "j4", title: "Secret show", mode: "video", height: 720, state: "error", error: { code: "drm", message: "This video is copy protected (DRM). All Vid Save cannot save it." }, createdAt: 2 },
+  { id: "j5", title: "Unknown size", mode: "video", height: null, state: "running", done: 3e6, total: null, createdAt: 1 },
+] : [];
+let settings = { folder: "AllVidSave", bySite: true, quality: 1080, format: "video", badge: true };
+const delay = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
+const ok = (data) => ({ ok: true, data });
+const fail = (code, message) => ({ ok: false, error: { code, message } });
+
+const handlers = {
+  cards: async () => scenario === "empty" ? ok({ supported: true, cards: [] }) : scenario === "unsupported" ? ok({ supported: false, cards: [] }) : ok({ supported: true, cards }),
+  probe: async ({ url }) => {
+    const c = cards.find((x) => x.url === url);
+    await delay(c.id === "c1" ? 700 : 300);
+    if (c.id === "c3") return fail("drm", "This video is copy protected (DRM). All Vid Save cannot save it.");
+    return ok(infos[c.id]);
+  },
+  hello: async () => scenario === "nohelper" ? fail("no_helper", "The helper program is not set up. Open setup help.") : ok({ version: "0.1.0", tools: { ytdlp: { version: "2026.12.12" }, ffmpeg: { version: "9.1" } } }),
+  jobs: async () => ok(jobs),
+  settings: async () => ok(settings),
+  saveSettings: async ({ settings: s }) => { settings = s; return ok(s); },
+  download: async ({ item, mode, height }) => { jobs = [{ id: "n" + jobs.length, title: item.title, mode, height: height ?? null, state: "queued", done: 0, total: null, createdAt: Date.now() }, ...jobs]; return ok({ duplicate: false }); },
+  cancel: async ({ id }) => { const j = jobs.find((x) => x.id === id); if (j) j.state = "cancelled"; return ok(null); },
+  remove: async ({ id }) => { jobs = jobs.filter((x) => x.id !== id); return ok(null); },
+  clear: async () => { jobs = jobs.filter((j) => !["done", "error", "cancelled"].includes(j.state)); return ok(null); },
+  retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
+};
+window.chrome = {
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m) },
+  tabs: { query: async () => [{ id: 1 }] },
+};

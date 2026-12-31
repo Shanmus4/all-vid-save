@@ -1,0 +1,118 @@
+// Download manager: owns the list of jobs, talks to the helper, keeps the list in storage.
+import { startJob, cancelJob, onHelperMessage, openPath } from "./helper.js";
+import { newJob, findDuplicate, applyMessage, trim, markInterrupted, FINISHED } from "./jobs-model.js";
+import { loadSettings, pickHeight } from "./settings.js";
+import { isHttp } from "./media.js";
+
+let jobs = [];
+let flushTimer = null;
+const ready = chrome.storage.local.get("jobs").then((o) => {
+  jobs = Array.isArray(o.jobs) ? o.jobs : [];
+  // If this worker was restarted the helper is gone too, so nothing unfinished is really running.
+  if (markInterrupted(jobs)) flush();
+});
+
+export const whenReady = () => ready;
+
+function flush() {
+  clearTimeout(flushTimer);
+  flushTimer = null;
+  jobs = trim(jobs);
+  return chrome.storage.local.set({ jobs }).catch((e) => console.error("save jobs failed", e));
+}
+
+function scheduleFlush() {
+  if (!flushTimer) flushTimer = setTimeout(flush, 400);
+}
+
+onHelperMessage((msg) => {
+  if (msg.type === "disconnected") {
+    let changed = false;
+    for (const id of msg.lost || []) {
+      const j = jobs.find((x) => x.id === id);
+      if (j && applyMessage(j, { type: "error", code: msg.code, message: msg.message })) changed = true;
+    }
+    if (changed) flush();
+    return;
+  }
+  const j = jobs.find((x) => x.id === msg.id);
+  if (!j || !applyMessage(j, msg)) return;
+  if (FINISHED.has(j.state)) flush(); else scheduleFlush();
+});
+
+function siteOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
+function launch(job, settings) {
+  try {
+    startJob(job.id, {
+      url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined,
+      title: job.title, folder: settings.folder, bySite: settings.bySite, site: job.site,
+    });
+  } catch (e) {
+    applyMessage(job, { type: "error", code: e.code || "no_helper", message: e.message });
+  }
+}
+
+/** item: {url, referer, title, pageUrl, poster}. Returns the job (new or the one already running). */
+export async function download({ item, mode, height, info }) {
+  await ready;
+  if (!item || !isHttp(item.url)) throw Object.assign(new Error("Not a web address."), { code: "bad_request" });
+  if (!["video", "mp3", "m4a"].includes(mode)) mode = "video";
+  const settings = await loadSettings();
+  const h = mode === "video" ? (height ?? pickHeight(info?.heights, settings.quality) ?? (settings.quality || null)) : null;
+  const dup = findDuplicate(jobs, { url: item.url, mode, height: h });
+  if (dup) return { job: dup, duplicate: true };
+  const id = "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const job = newJob({ id, title: String(item.title || "video").slice(0, 200), site: siteOf(item.pageUrl || item.url), mode,
+    height: h, url: item.url, referer: isHttp(item.referer) ? item.referer : null, thumb: isHttp(item.poster) ? item.poster : null });
+  jobs.unshift(job);
+  launch(job, settings);
+  await flush();
+  return { job, duplicate: false };
+}
+
+export async function list() {
+  await ready;
+  return jobs;
+}
+
+export async function cancel(id) {
+  await ready;
+  const j = jobs.find((x) => x.id === id);
+  if (!j || FINISHED.has(j.state)) return;
+  cancelJob(id);
+  // If the helper never answers (it died), do not leave the card spinning.
+  setTimeout(() => { if (!FINISHED.has(j.state)) { applyMessage(j, { type: "cancelled" }); flush(); } }, 6000);
+}
+
+export async function retry(id) {
+  await ready;
+  const old = jobs.find((x) => x.id === id);
+  if (!old || !FINISHED.has(old.state) || old.state === "done") return null;
+  jobs = jobs.filter((x) => x !== old);
+  return download({ item: { url: old.url, referer: old.referer, title: old.title, pageUrl: old.referer || old.url, poster: old.thumb },
+    mode: old.mode, height: old.height });
+}
+
+export async function remove(id) {
+  await ready;
+  const j = jobs.find((x) => x.id === id);
+  if (!j || !FINISHED.has(j.state)) return;
+  jobs = jobs.filter((x) => x !== j);
+  await flush();
+}
+
+export async function clearFinished() {
+  await ready;
+  jobs = jobs.filter((j) => !FINISHED.has(j.state));
+  await flush();
+}
+
+export async function openJob(id, reveal) {
+  await ready;
+  const j = jobs.find((x) => x.id === id);
+  if (!j || j.state !== "done" || !j.path) throw Object.assign(new Error("No file for this download."), { code: "gone" });
+  return openPath(j.path, reveal);
+}
