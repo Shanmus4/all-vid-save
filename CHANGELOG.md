@@ -2,6 +2,10 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.4.4
+
+- The default format now follows the quality on screen, not the whole video. It is the format that needs the least work at that quality (original, then repacked, then converted). For a YouTube video that means MP4 (original) at 1080p and below, and MKV (repacked) at 1440p and 2160p, because YouTube serves those in WebM and neither MP4 nor MKV can be the site's own file there. Change the quality and the "Default" format moves with it. This replaces the whole-video rule of 0.4.2.
+
 ## 0.4.3
 
 - A piece of a site's own player stream (the "videoplayback" address, seen on YouTube Studio) is never listed as a video any more. It always answered "403", and the real video was the card next to it. The check is now one shared rule (`isPlayerChunk`) for the network watcher and for video tags, so the same junk cannot come in by a second door. When a video tag only offers such a piece, the page itself is offered to the helper instead.

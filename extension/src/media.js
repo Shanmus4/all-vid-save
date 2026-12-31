@@ -267,16 +267,15 @@ export function kindOf(info, height, mode) {
   const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
   return q?.kinds?.[mode] || null;
 }
-/** The default format "same as the website", chosen for the whole video and not for one quality: the format that
- *  needs the fewest conversions across every quality listed, so one list does not mix "original" and "converted".
- *  Then fewer repacks. A tie goes to MP4, which plays everywhere. MP4 when nothing is known. */
-export function siteFormat(info) {
+/** The default format "same as the website", worked out for the quality on screen: the format that needs the least
+ *  work at that height (original, then repacked, then converted). A tie goes to MP4, which plays everywhere.
+ *  The answer can differ by quality (YouTube: MP4 is original up to 1080p, MKV is the closer fit above it).
+ *  MP4 when nothing is known. */
+export function siteFormat(info, height = null) {
   const list = (info?.heights || []).filter((q) => q.kinds);
-  if (!list.length) return "video";
-  const score = (mode) => {
-    const kinds = list.map((q) => q.kinds[mode] || "recode");
-    return [kinds.filter((k) => k === "recode").length, kinds.filter((k) => k === "remux").length];
-  };
-  const [mp4, mkv] = [score("video"), score("mkv")];
-  return mkv[0] < mp4[0] || (mkv[0] === mp4[0] && mkv[1] < mp4[1]) ? "mkv" : "video";
+  const q = list.find((x) => x.h === height) || list[0];
+  if (!q) return "video";
+  const cost = { original: 0, remux: 1, recode: 2 };
+  const score = (mode) => cost[q.kinds[mode]] ?? cost.recode;
+  return score("mkv") < score("video") ? "mkv" : "video";
 }

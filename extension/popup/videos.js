@@ -43,7 +43,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
   // "def" = follow the default (the Settings choice; "Same as the website" is worked out once the lookup answers, until then MP4 shows).
   // Picking a format by hand turns it off; picking "Default" in the list turns it back on.
   const state = { card, info: null, err: null, mode: "video", def: true, height: null, busy: false, job: null };
-  const defaultMode = () => (settings.format !== "auto" ? settings.format : state.info?.heights?.length && !state.err ? siteFormat(state.info) : "video");
+  const defaultMode = () => (settings.format !== "auto" ? settings.format : state.info?.heights?.length && !state.err ? siteFormat(state.info, state.height) : "video");
   const pic = h("div", { class: "pic" }, icon("film"));
   const dur = h("span", { class: "dur", hidden: true });
   const hint = h("span", { class: "hint", "aria-hidden": "true" });
