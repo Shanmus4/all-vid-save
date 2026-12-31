@@ -1,0 +1,17 @@
+# Contributing
+
+Small fixes are welcome. Keep changes small and tested.
+
+## Run the checks
+```bash
+node --test tests/*.test.mjs
+cd helper && PYTHONPATH=. python3 -B -m unittest discover -s tests -t .
+bash tools/guard.sh   # run before a commit: blocks media files, keys and private paths
+```
+
+## Rules of the project
+- Public videos only. No DRM bypass, no login or paywall bypass, no cookie reading.
+- One home for every value: colours, sizes and timings live at the top of `extension/popup/popup.css`; facts shown in About live in `extension/src/about.js`.
+- Hover changes colour only. Motion is for presses, first appearance and real loading, and it respects the reduced motion setting.
+- A bug fix goes with a test that fails without it.
+- Never commit downloads, cookies, keys or real personal data. The sample data in `tests/` is invented.

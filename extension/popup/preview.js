@@ -1,4 +1,4 @@
-// Hover preview: rest the pointer on a thumbnail and a few seconds of the video play, silent, inside the popup.
+// Hover preview: rest the pointer anywhere on a card and the card's thumbnail plays a few seconds of the video play, silent, inside the popup.
 // Plain video files play straight from the site. Everything else (streams, players) asks the helper for a
 // small clip. If neither works the thumbnail simply stays as it was. No play button: hovering is the play.
 import { h } from "./dom.js";
@@ -8,7 +8,7 @@ const HOVER_MS = 200;      // the pointer must rest this long, so sweeping acros
 const CLIP_SECONDS = 5;
 const SKIP_INTO_FILE = 0.15; // start a long plain file this far in, past black intro frames
 
-export function attachPreview(thumb, getCard, send) {
+export function attachPreview(surface, thumb, getCard, send) {
   let video = null, timer = null, token = 0, clip = null, directBroken = false, helperBroken = false, startAt = 0;
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -43,6 +43,7 @@ export function attachPreview(thumb, getCard, send) {
   async function begin() {
     const mine = ++token;
     const card = getCard();
+    if (card.kind === "playlist") return; // a playlist has no single clip
     thumb.classList.add("loading");
     const canPlayDirect = card.kind === "file" && isHttp(card.url) && !directBroken;
     if (canPlayDirect) { startAt = 0; return play(card.url, true); }
@@ -58,11 +59,11 @@ export function attachPreview(thumb, getCard, send) {
     if (mine === token) { startAt = 0; play(clip, false); }
   }
 
-  thumb.addEventListener("pointerenter", () => {
+  surface.addEventListener("pointerenter", () => {
     if (reduced() || video || timer) return;
     timer = setTimeout(begin, HOVER_MS);
   });
-  thumb.addEventListener("pointerleave", stop);
+  surface.addEventListener("pointerleave", stop);
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   return { stop };
 }

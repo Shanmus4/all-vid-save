@@ -2,9 +2,23 @@
 
 A personal Chrome extension that lists the videos on the page you are viewing and saves them to `~/Downloads/AllVidSave/`. Public videos only: no copy protected (DRM) streams, no logins, no paywalls.
 
+![This page tab](docs/images/this-page.jpg) ![Downloads tab](docs/images/downloads.jpg)
+
+*Screens use invented sample data.*
+
+## What it does
+- Shows one card per video on the open page, the main video first. Small side or preview videos sit in a closed group below.
+- A small tag on each card says how the video is delivered: HLS, DASH, MP4, WEBM, MP3, HTML5 (a player on the page) or EMBED (a player in a frame).
+- Formats: MP4, MKV (keeps the original video and sound), MP3, M4A. Every quality the video offers is listed.
+- Playlists: a playlist address shows a playlist card. "Save all" saves up to 200 items into one numbered folder.
+- Hover a card to see a 5 second silent preview of its thumbnail. Sync looks at the page again.
+- Files are named after the video's title.
+
 ## How it works
-- The extension finds videos on the page and shows the main video first. Small side or preview videos sit in a closed group below.
+- The extension finds videos on the page (video tags, network responses, page metadata, known player frames) and shows them in the popup.
 - Saving is done by a small local helper program that runs `yt-dlp` and `ffmpeg` (both must already be on the Mac). Chrome starts it through "native messaging" (a safe, built in way for an extension to talk to a program on your computer).
+- It never signs in, reads cookies, or sends anything to a server of its own. See [SECURITY.md](SECURITY.md).
+- What is covered and what is not (including DRM sites such as Netflix): [docs/work/T12-cases.md](docs/work/T12-cases.md).
 
 ## Setup (macOS, Chrome)
 1. Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked", pick the `extension` folder.
@@ -19,3 +33,6 @@ Remove the helper again with `bash helper/install_helper.sh --remove`.
 
 ## Tests
 `node --test tests/*.test.mjs` and `cd helper && PYTHONPATH=. /usr/bin/python3 -B -m unittest discover -s tests -t .`
+
+## Legal
+Only save videos you have the right to save. Public videos only. Respect each site's terms and the makers of the videos. Licence: [MIT](LICENSE). Third party programs: [THIRD_PARTY.md](THIRD_PARTY.md). Changes: [CHANGELOG.md](CHANGELOG.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).

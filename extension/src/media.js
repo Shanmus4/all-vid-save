@@ -51,7 +51,7 @@ export function parseContentRange(value) {
 
 /**
  * Look at one response and return {kind, mime, size} or null when it is not a video worth listing.
- * kind: "hls" | "dash" | "file" | "audio"
+ * kind: "hls" | "dash" | "smooth" | "file" | "audio"
  */
 export function classify({ url, mime = "", size = null, resourceType = "", status = 200 }) {
   if (!isHttp(url) || (status && (status < 200 || status >= 300))) return null;
@@ -73,6 +73,7 @@ export function classify({ url, mime = "", size = null, resourceType = "", statu
   let kind = null;
   if (ext === "m3u8" || HLS_MIME.test(m)) kind = "hls";
   else if (ext === "mpd" || m === "application/dash+xml") kind = "dash";
+  else if (/\.ism\/manifest/i.test(url) || m === "application/vnd.ms-sstr+xml" || ext === "f4m") kind = "smooth";
   else if (m.startsWith("video/") || FILE_EXT.has(ext)) kind = "file";
   else if (m.startsWith("audio/") || AUDIO_EXT.has(ext)) kind = "audio";
   else if (resourceType === "media") kind = "file";
@@ -100,6 +101,16 @@ export function addItem(items, item) {
 }
 
 const HASHY = /^[a-f0-9_-]{16,}$/i;
+// File names that say nothing about the video. Seen in the wild: media.mp4, 20128621.mp4, index.m3u8, output.mp4.
+const GENERIC_NAME = /^(index|master|main|playlist|manifest|video|videos|media|stream|chunklist|output|file|download|clip|movie|play|player|source|content|vid|v|hls|dash|mp4|default|original|sd|hd|high|low|medium|stream_?\d*)$/i;
+
+/** True when a name tells a person nothing: empty, very short, only digits or a hash, or a stock word. */
+export function isWeakName(name) {
+  const t = String(name || "").replace(/\s+/g, " ").trim();
+  if (t.length < 4) return true;
+  const squeezed = t.replace(/[ _.-]/g, "");
+  return /^\d+$/.test(squeezed) || HASHY.test(t.replace(/ /g, "")) || GENERIC_NAME.test(t);
+}
 
 /** A readable name for the video. */
 export function pickTitle({ domTitle, url, pageTitle }) {
@@ -108,13 +119,48 @@ export function pickTitle({ domTitle, url, pageTitle }) {
   try {
     const last = decodeURIComponent(new URL(url).pathname.split("/").pop() || "");
     const base = clean(last.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_+]+/g, " "));
-    if (base.length > 3 && !HASHY.test(base.replace(/ /g, "")) && !/^(index|master|playlist|manifest|video|stream|chunklist)$/i.test(base)) {
-      return base.slice(0, 200);
-    }
+    if (!isWeakName(base)) return base.slice(0, 200);
   } catch {
     /* fall through to the page title */
   }
   return clean(pageTitle).slice(0, 200) || "video";
+}
+
+/** The name to save under: the card's own name, unless it is a stock word or number and the lookup found a real title. */
+export function betterTitle(cardTitle, infoTitle) {
+  const info = String(infoTitle || "").replace(/\s+/g, " ").trim();
+  return isWeakName(cardTitle) && info && !isWeakName(info) ? info.slice(0, 200) : String(cardTitle || info || "video");
+}
+
+/** Short label for how the video reaches us: HLS, DASH, MP4, MP3, HTML5 (a player on the page), EMBED, PLAYLIST. */
+export function tagOf({ kind, url, mime = "", source = "", embed = false, info = null }) {
+  if (info?.playlist || kind === "playlist") return "PLAYLIST";
+  if (kind === "hls") return "HLS";
+  if (kind === "dash") return "DASH";
+  if (kind === "smooth") return "MSS";
+  if (kind === "page") return embed ? "EMBED" : "HTML5";
+  const ext = extOf(url) || String(mime).split("/")[1]?.replace(/^x-/, "") || "";
+  const known = /^[a-z0-9]{2,4}$/.test(ext) ? ext.toUpperCase() : "";
+  return known || (kind === "audio" ? "AUDIO" : "FILE");
+}
+
+const PLAYLIST_PATH = /\/(playlists?|sets|showcases?|albums?|series|courses?)\//i;
+
+/** Playlist addresses worth trying for the open page. The helper decides whether they really are playlists. */
+export function playlistUrls(pageUrl) {
+  let u;
+  try { u = new URL(pageUrl); } catch { return []; }
+  if (!/^https?:$/.test(u.protocol)) return [];
+  const host = u.hostname.replace(/^www\./, "");
+  const out = [];
+  const list = u.searchParams.get("list");
+  if (/(^|\.)youtube\.com$|^youtu\.be$/.test(host) && list && /^[\w-]{10,60}$/.test(list) && !/^RD/i.test(list)) {
+    out.push("https://www.youtube.com/playlist?list=" + list); // RD lists are endless auto mixes: skipped
+  } else if (/\/playlist(\/|$)/i.test(u.pathname) || PLAYLIST_PATH.test(u.pathname + "/")) {
+    u.hash = "";
+    out.push(u.toString());
+  }
+  return out;
 }
 
 /**
@@ -127,8 +173,12 @@ export function pickTitle({ domTitle, url, pageTitle }) {
 export function visibleCardIds(entries) {
   const dur = (e) => e.info?.duration ?? e.duration ?? null;
   const settled = (e) => !!e.info || !!e.failed;
+  // A playlist card is only worth showing when the helper confirmed a real playlist.
+  const dropped = (e) => e.kind === "playlist" && (e.failed || (e.info && !e.info.playlist));
+  entries = entries.filter((e) => !dropped(e));
   const score = (e) => (e.failed ? -1e6 : 0) + (e.source === "page" ? 1000 : 0) + (e.info?.heights?.length || 0) * 10 + (e.info?.thumbnail ? 1 : 0);
   const same = (a, b) => {
+    if (a.kind === "playlist" || b.kind === "playlist") return false;
     const da = dur(a), db = dur(b);
     if (a.twinOf === b.id || b.twinOf === a.id) {
       if (!settled(a) || !settled(b) || a.failed !== b.failed) return true; // not known yet, or only one side works

@@ -6,27 +6,33 @@ import { fraction, formatSpeed, formatEta, FINISHED } from "../src/jobs-model.js
 const LABEL = { queued: "Waiting", running: "Downloading", converting: "Converting", done: "Saved", error: "Failed", cancelled: "Cancelled" };
 
 function modeText(j) {
-  return j.mode === "video" ? (j.height ? j.height + "p video" : "Video") : j.mode.toUpperCase();
+  const kind = j.mode === "video" ? "MP4" : j.mode.toUpperCase();
+  const isVideo = j.mode === "video" || j.mode === "mkv";
+  return isVideo ? [kind, j.height ? j.height + "p" : ""].filter(Boolean).join(" ") : kind;
 }
+
+// "3 of 12" while a playlist runs; "12 videos" once saved
+const place = (j) => (j.playlist && j.count ? (j.state === "done" ? `${j.count} videos` : `${j.index || 1} of ${j.count}`) : "");
 
 function line(j) {
   const f = fraction(j);
   if (j.state === "running") {
-    return [formatBytes(j.total), formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") || (f == null ? "Downloading" : "");
+    return [place(j), formatBytes(j.total), formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") || (f == null ? "Downloading" : "");
   }
-  if (j.state === "done") return ["Saved", formatBytes(j.size), modeText(j)].filter(Boolean).join(" · ");
+  if (j.state === "done") return ["Saved", place(j), formatBytes(j.size), modeText(j)].filter(Boolean).join(" · ");
   if (j.state === "error") return j.error?.message || "The download failed.";
   return LABEL[j.state] + " · " + modeText(j);
 }
 
-const toneOf = (id) => parseInt(String(id).slice(-1), 36) % 3 || 0;
+// The round icon tells the kind (video, audio, playlist). Its colour tells the state, set in the style sheet.
+const iconOf = (j) => (j.playlist ? "list" : j.mode === "mp3" || j.mode === "m4a" ? "music" : "film");
 
 export function jobCard(j, refresh) {
   const act = async (type) => {
     try { await send(type, { id: j.id }); } catch (e) { toast(e.message); }
     refresh();
   };
-  const badge = h("div", { class: "badge", "data-tone": String(toneOf(j.id)) }, icon(j.mode === "video" ? "film" : "music"));
+  const badge = h("div", { class: "badge" }, icon(iconOf(j)));
   const title = h("p", { class: "title", text: j.title });
   const meta = h("p", { class: "meta" });
   const pct = h("span", { class: "pct" });

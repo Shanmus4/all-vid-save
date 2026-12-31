@@ -3,11 +3,11 @@ export const DEFAULTS = Object.freeze({
   folder: "AllVidSave",   // inside Downloads
   bySite: true,           // put each site in its own sub folder
   quality: 1080,          // 1080 | 720 | 480 | 360 | 0 (0 = highest available)
-  format: "video",        // video | mp3 | m4a
+  format: "video",        // video (mp4) | mkv | mp3 | m4a
   badge: true,            // number on the toolbar icon
 });
 const QUALITIES = [0, 2160, 1440, 1080, 720, 480, 360];
-const FORMATS = ["video", "mp3", "m4a"];
+const FORMATS = ["video", "mkv", "mp3", "m4a"];
 
 export function cleanSettings(raw) {
   const s = { ...DEFAULTS };

@@ -66,5 +66,59 @@ export function scanPage() {
       if (out.length >= 40) return out;
     }
   }
-  return out;
+  return out.concat(pageSignals(abs, pageImage)).slice(0, 60);
+}
+
+// Places a page announces its video without a playing <video> tag. All of these are read only, and each
+// result is just a web address: the helper (yt-dlp) is what decides whether it really holds a video.
+function pageSignals(abs, pageImage) {
+  const found = [];
+  const seen = new Set();
+  const add = (src, extra) => {
+    const url = abs(src);
+    if (!/^https?:/i.test(url) || seen.has(url)) return;
+    seen.add(url);
+    found.push({ src: url, blob: false, signal: true, area: 0, inView: false, playing: false, preview: false, poster: "", frame: "",
+      pageImage, duration: null, width: 0, height: 0, title: "", frameUrl: location.href, ...extra });
+  };
+  // 1. Video the page's own metadata points at (share cards, search engine markup)
+  for (const m of document.querySelectorAll('meta[property="og:video"], meta[property="og:video:url"], meta[property="og:video:secure_url"], meta[name="twitter:player:stream"]')) {
+    if (m.content) add(m.content, { title: "" });
+  }
+  for (const l of document.querySelectorAll('link[rel="alternate"][type="application/x-mpegURL"], link[rel="alternate"][type="application/dash+xml"]')) {
+    if (l.href) add(l.href);
+  }
+  const walkJson = (node, depth) => {
+    if (!node || typeof node !== "object" || depth > 6) return;
+    if (Array.isArray(node)) return node.slice(0, 50).forEach((n) => walkJson(n, depth + 1));
+    const types = [].concat(node["@type"] || []);
+    if (types.includes("VideoObject")) {
+      const name = typeof node.name === "string" ? node.name.slice(0, 200) : "";
+      const length = typeof node.duration === "string" ? /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(node.duration) : null;
+      const seconds = length ? (+length[1] || 0) * 3600 + (+length[2] || 0) * 60 + (+length[3] || 0) : null;
+      for (const key of ["contentUrl", "embedUrl"]) if (typeof node[key] === "string") add(node[key], { title: name, duration: seconds || null, embed: key === "embedUrl" });
+    }
+    for (const v of Object.values(node)) walkJson(v, depth + 1);
+  };
+  for (const tag of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { walkJson(JSON.parse(tag.textContent), 0); } catch { /* not valid JSON: ignore */ }
+  }
+  // 2. Players inside frames (known video sites only, so ad frames are not listed)
+  const PLAYER = /^(www\.)?(youtube(-nocookie)?\.com\/embed\/|player\.vimeo\.com\/video\/|dailymotion\.com\/embed\/video\/|streamable\.com\/(e|o)\/|fast\.wistia\.net\/embed\/|(.+\.)?wistia\.com\/medias\/|loom\.com\/embed\/|rumble\.com\/embed\/|player\.twitch\.tv\/|vk\.com\/video_ext|ok\.ru\/videoembed\/|bitchute\.com\/embed\/|archive\.org\/embed\/|player\.bilibili\.com\/|ted\.com\/talks\/|embed\.ted\.com\/|video\.twimg\.com\/|(www\.)?facebook\.com\/plugins\/video|(www\.)?instagram\.com\/(p|reel)\/[^/]+\/embed|(www\.)?tiktok\.com\/embed\/)/i;
+  for (const f of document.querySelectorAll("iframe[src], iframe[data-src]")) {
+    const src = abs(f.getAttribute("src") || f.getAttribute("data-src"));
+    let rest = "";
+    try { const u = new URL(src); rest = u.hostname + u.pathname; } catch { continue; }
+    if (!PLAYER.test(rest)) continue;
+    const r = f.getBoundingClientRect();
+    add(src, { embed: true, title: (f.getAttribute("title") || "").trim().slice(0, 200), area: Math.round(r.width * r.height),
+      inView: r.bottom > 0 && r.top < innerHeight && r.width > 0, width: Math.round(r.width), height: Math.round(r.height) });
+  }
+  // 3. Sound players
+  for (const a of document.querySelectorAll("audio")) {
+    for (const src of [a.currentSrc, a.getAttribute("src"), ...[...a.querySelectorAll("source[src]")].map((x) => x.getAttribute("src"))]) {
+      if (src) add(src, { audio: true, duration: Number.isFinite(a.duration) && a.duration > 0 ? a.duration : null });
+    }
+  }
+  return found;
 }

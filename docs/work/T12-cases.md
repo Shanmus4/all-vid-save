@@ -66,3 +66,28 @@ Rest the pointer 200 ms on a thumbnail and 5 seconds play, silent, looped, insid
 - If the helper cannot make a clip, that card keeps its still picture. No error is shown.
 - Needs the helper copy refreshed: re-run `bash helper/install_helper.sh` after updating.
 - Off when the system asks for reduced motion.
+
+## How pages play video, and what All Vid Save does about each (2026-12-31, T26)
+Written from how browsers and players work, and from what was built and tested here. Sites change often, so "covered" means "the method is handled", not "every site works".
+
+| How the page plays video | Example | What we do | Result |
+|---|---|---|---|
+| A `<video src="file.mp4">` tag | Most small sites, blogs | The page scan reads the tag, its `<source>` children, poster and length | Covered |
+| A plain file loaded by script | Gallery sites | The network watcher lists any response that is a video type or a video file name | Covered |
+| HLS (`.m3u8`) or DASH (`.mpd`) playlists with a blob player | Vimeo, Reddit, many news sites | The network watcher lists the playlist; the page's hidden `blob:` player becomes one "page" card; the two are merged into one card | Covered |
+| Microsoft Smooth Streaming (`.ism/Manifest`) and `.f4m` | Some broadcasters | Listed as MSS; yt-dlp decides whether it can read it | Listed, not proven on a live site |
+| Player inside an iframe | YouTube, Vimeo, Dailymotion, Wistia, Streamable embeds | The scan reads frame addresses of known players and shows one EMBED card per frame. Other frames are ignored on purpose, so ad frames are not listed | Covered for the listed players |
+| Player inside a shadow DOM | Reddit | The scan walks open shadow roots | Covered for open roots |
+| Video only named in page markup | News and blog posts with `og:video`, JSON-LD `VideoObject`, `<link rel=alternate>` | The scan reads these and lists real media addresses; page addresses are skipped here | Covered |
+| Sound only | Podcast pages with `<audio>` | The scan lists the file | Covered |
+| Playlist pages | YouTube `list=`, `/playlist/` pages | A playlist card; the helper confirms it and counts the videos; "Save all" saves up to 200 into one folder | Covered, tested with a real public playlist |
+| Fragments loaded as many small pieces (MSE) | YouTube's own player | The pieces are ignored; the page address goes to yt-dlp, which knows the site | Covered where yt-dlp supports the site |
+| Server rendered, address only appears after a click | Many news sites | The network watcher sees the file when playback starts: press play, then Sync | Works after play |
+| Closed shadow DOM or a cross origin frame the page hides | Some ad tech and custom players | The page cannot be read from outside. The network watcher still sees the stream. The tag and the picture may be missing | Partly |
+| Live streams | Live events | Refused with a clear message | Out of scope |
+| Login needed, members only, paid, private | Instagram stories from private accounts, courses | Refused. No cookies are read and no login is done | Out of scope on purpose |
+| DRM (Widevine, FairPlay, PlayReady) | Netflix, Disney+, Prime Video, Apple TV+ | Refused with "copy protected (DRM)". The video is encrypted and the key only exists inside the browser's protected module. Getting around that breaks the rule of this project and copyright law in many countries | Out of scope on purpose |
+
+Not done on purpose: reading the page's cookies, signing in for the user, intercepting the DRM key, or recording the screen.
+
+Instagram and similar sites: the extension never signs in and sends no cookies, so no account is involved in a save. That protects the account, but it also means many posts that need a login will be refused. The site's own rules about automated saving still apply, and its servers may slow down or block an address that asks too often. There is no promise either way.

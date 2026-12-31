@@ -15,7 +15,13 @@ cards.push(
   { id: "d4", url: "https://v.example.net/clip.mp4", kind: "file", source: "network", size: 542, poster: null, duration: null, referer: null, pageUrl: "https://example.org/watch", title: "clip", role: "main", twinOf: "d1" },
 );
 if (new URLSearchParams(location.search).get("s") === "clip") cards.unshift({ id: "k1", url: "http://127.0.0.1:8766/sample.mp4", kind: "file", source: "network", size: 431776, poster: null, duration: 20, referer: null, pageUrl: "https://example.org/watch", title: "Hover me (sample clip)", role: "main", twinOf: null });
+cards.push(
+  { id: "pl1", url: "https://example.org/playlist/7", kind: "playlist", source: "page", size: null, poster: null, duration: null, referer: null, pageUrl: "https://example.org/watch", title: "playlist", role: "main", twinOf: null },
+  { id: "em1", url: "https://player.vimeo.com/video/123", kind: "page", source: "page", size: null, poster: null, duration: 95, referer: null, pageUrl: "https://example.org/watch", title: "media", role: "main", twinOf: null, embed: true },
+);
 const infos = {
+  pl1: { playlist: true, title: "Year in Search (unofficial)", count: 19, thumbnail: null, items: [], has_video: true, has_audio: true, heights: [] },
+  em1: { title: "Opening keynote", duration: 95, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 1440, size: null }, { h: 1080, size: 80e6 }, { h: 720, size: 40e6 }, { h: 480, size: null }, { h: 360, size: null }, { h: 240, size: null }] },
   d1: { title: "Six minutes of a dude bumping into his cousin", duration: 384, thumbnail: null, has_video: true, has_audio: true, heights: [{ h: 720, size: 90e6 }, { h: 480, size: 50e6 }] },
   d2: { title: "master", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
   d3: { title: "manifest", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
@@ -33,6 +39,8 @@ let jobs = scenario === "jobs" ? [
   { id: "j3", title: "Podcast episode", mode: "mp3", height: null, state: "done", size: 5100000, path: "/x/a.mp3", name: "a.mp3", createdAt: 3 },
   { id: "j4", title: "Secret show", mode: "video", height: 720, state: "error", error: { code: "drm", message: "This video is copy protected (DRM). All Vid Save cannot save it." }, createdAt: 2 },
   { id: "j5", title: "Unknown size", mode: "video", height: null, state: "running", done: 3e6, total: null, createdAt: 1 },
+  { id: "j6", title: "Year in Search (unofficial)", mode: "mkv", height: 1080, state: "running", playlist: true, index: 3, count: 19, done: 20e6, total: 80e6, speed: 2.1e6, eta: 30, createdAt: 6 },
+  { id: "j7", title: "Road trip mix", mode: "video", height: 720, state: "done", playlist: true, index: 12, count: 12, size: 640e6, path: "/x/Road trip mix", name: "Road trip mix", createdAt: 0 },
 ] : [];
 let settings = { folder: "AllVidSave", bySite: true, quality: 1080, format: "video", badge: true };
 const delay = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
@@ -59,6 +67,6 @@ const handlers = {
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.2.0" }) },
   tabs: { query: async () => [{ id: 1 }] },
 };

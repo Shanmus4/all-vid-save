@@ -46,13 +46,10 @@ class Jobs:
             return self._send({"id": req_id, "type": "error", "code": "unsupported",
                                "message": "Could not read this video's details."})
         summary = ytdlp.summarize_info(info)
-        if summary.get("error") == "playlist":
-            return self._send({"id": req_id, "type": "error", "code": "playlist",
-                               "message": "This address is a playlist. Open one video and try again."})
         self._send({"id": req_id, "type": "info", "info": summary})
 
     # ---- download ----------------------------------------------------
-    def download(self, job_id, url, referer, mode, height, title, folder, site):
+    def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False):
         exe = tools.find_tool("yt-dlp")
         if not exe:
             return self._fail(job_id, "no_ytdlp", "yt-dlp was not found on this Mac.")
@@ -69,16 +66,16 @@ class Jobs:
             if shutil.disk_usage(out_dir).free < MIN_FREE_BYTES:
                 return self._fail(job_id, "disk", "Less than 300 MB free on this Mac.")
             with self._lock:
-                base = validate.unique_base(out_dir, validate.clean_name(title, "video"))
+                base = validate.unique_base(out_dir, validate.clean_name(title, "playlist" if playlist else "video"), folder=playlist)
                 while base in self._reserved:
                     base += "_"
                 self._reserved.add(base)
             tmp = Path(tempfile.mkdtemp(prefix=".avs-", dir=out_dir))
             done_file = tmp / "done.txt"
             cmd = ytdlp.download_cmd(exe, url, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
-                                     base=base, done_file=done_file, referer=referer)
-            ok = self._run(job_id, cmd, done_file, mode)
-            if not ok:
+                                     base=base, done_file=done_file, referer=referer, playlist=playlist)
+            ok = self._run(job_id, cmd, done_file, mode, playlist)
+            if not ok and not playlist:  # a stopped playlist keeps the items it finished
                 self._remove_leftovers(out_dir, base)
         except validate.InvalidInput as exc:
             self._fail(job_id, "bad_request", str(exc))
@@ -95,7 +92,7 @@ class Jobs:
                 self._cancelled.discard(job_id)
             self._slots.release()
 
-    def _run(self, job_id, cmd, done_file, mode):
+    def _run(self, job_id, cmd, done_file, mode, playlist=False):
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                                 env=tools.tool_env(), start_new_session=True)
         with self._lock:
@@ -125,13 +122,24 @@ class Jobs:
             code, msg = ytdlp.classify_error("\n".join(err_lines[-12:]))
             self._fail(job_id, code, msg)
             return False
-        path = self._final_path(done_file)
-        if not path:
+        paths = self._final_paths(done_file)
+        if not paths:
             self._fail(job_id, "failed", "The download finished but the file is missing.")
             return False
-        self._send({"id": job_id, "type": "done", "path": str(path), "name": path.name,
-                    "size": path.stat().st_size})
+        first = paths[0]
+        msg = {"id": job_id, "type": "done", "path": str(first), "name": first.parent.name if playlist else first.name,
+               "size": sum(self._size(p) for p in paths)}
+        if playlist:
+            msg["count"] = len(paths)
+        self._send(msg)
         return True
+
+    @staticmethod
+    def _size(path):
+        try:
+            return path.stat().st_size
+        except OSError:
+            return 0
 
     @staticmethod
     def _remove_leftovers(out_dir, base):
@@ -151,12 +159,13 @@ class Jobs:
             del sink[:-40]
 
     @staticmethod
-    def _final_path(done_file):
+    def _final_paths(done_file):
+        """Every finished file, in the order they were written. Single videos give one."""
         try:
             lines = [l for l in done_file.read_text(encoding="utf-8").splitlines() if l.strip()]
         except OSError:
-            return None
-        return validate.inside_downloads(lines[-1]) if lines else None
+            return []
+        return [p for p in (validate.inside_downloads(l) for l in lines) if p]
 
     # ---- cancel ------------------------------------------------------
     def cancel(self, job_id):

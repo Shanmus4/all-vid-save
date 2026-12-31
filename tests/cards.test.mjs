@@ -165,3 +165,37 @@ test("duplicates: a stream the page's <video> accounts for is not a twin, and no
   });
   assert.ok(cards.every((c) => c.twinOf === null));
 });
+
+const sig = (src, extra = {}) => ({ src, blob: false, signal: true, area: 0, inView: false, playing: false, preview: false, poster: "", frame: "",
+  pageImage: "", duration: null, width: 0, height: 0, title: "", frameUrl: pageUrl, ...extra });
+
+test("a player in a frame becomes a page card tagged as an embed", () => {
+  const cards = buildCards({ netItems: [], scans: [{ frameId: 0, result: [sig("https://player.vimeo.com/video/123", { embed: true, title: "Talk", area: 90000, width: 480, height: 270 })] }], pageUrl, pageTitle: "Page" });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].kind, "page");
+  assert.equal(cards[0].embed, true);
+  assert.equal(cards[0].url, "https://player.vimeo.com/video/123");
+  assert.equal(cards[0].title, "Talk");
+});
+
+test("a metadata video address that is not media is ignored, a real media address is listed", () => {
+  const none = buildCards({ netItems: [], scans: [{ frameId: 0, result: [sig("https://example.org/watch/123")] }], pageUrl, pageTitle: "Page" });
+  assert.equal(none.length, 0);
+  const some = buildCards({ netItems: [], scans: [{ frameId: 0, result: [sig("https://cdn.example.org/clip.mp4", { title: "From markup", duration: 61 })] }], pageUrl, pageTitle: "Page" });
+  assert.equal(some.length, 1);
+  assert.equal(some[0].title, "From markup");
+  assert.equal(some[0].duration, 61);
+});
+
+test("a metadata address that the network already saw is not listed twice", () => {
+  const cards = buildCards({ netItems: [net("https://cdn.example.org/clip.mp4")], scans: [{ frameId: 0, result: [sig("https://cdn.example.org/clip.mp4", { title: "T" })] }], pageUrl, pageTitle: "Page" });
+  assert.equal(cards.length, 1);
+});
+
+test("a YouTube page with a list address also gets a playlist card", () => {
+  const url = "https://www.youtube.com/watch?v=abc123&list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs";
+  const cards = buildCards({ netItems: [], scans: [], pageUrl: url, pageTitle: "Page" });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].kind, "playlist");
+  assert.equal(cards[0].url, "https://www.youtube.com/playlist?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs");
+});

@@ -2,8 +2,9 @@
 export const MAX_JOBS = 40;
 export const FINISHED = new Set(["done", "error", "cancelled"]);
 
-export function newJob({ id, title, site, mode, height, url, referer, thumb, now = Date.now() }) {
+export function newJob({ id, title, site, mode, height, url, referer, thumb, playlist = false, now = Date.now() }) {
   return { id, title, site, mode, height: height ?? null, url, referer: referer || null, thumb: thumb || null,
+    playlist: !!playlist, index: null, count: null,
     state: "queued", done: 0, total: null, speed: null, eta: null, path: null, name: null, size: null,
     error: null, createdAt: now };
 }
@@ -26,6 +27,10 @@ export function applyMessage(job, msg) {
         job.eta = null; job.speed = null;
       } else {
         job.state = "running";
+        if (job.playlist && Number.isFinite(msg.index) && Number.isFinite(msg.count)) {
+          if (msg.index !== job.index) { job.done = 0; job.total = null; } // a new item starts: its own bar
+          job.index = msg.index; job.count = msg.count;
+        }
         if (Number.isFinite(msg.done)) job.done = Math.max(job.done || 0, msg.done);
         job.total = Number.isFinite(msg.total) && msg.total > 0 ? msg.total : job.total;
         job.speed = Number.isFinite(msg.speed) ? msg.speed : null;
@@ -36,6 +41,7 @@ export function applyMessage(job, msg) {
       Object.assign(job, { state: "done", path: String(msg.path || ""), name: String(msg.name || ""), size: Number(msg.size) || null,
         eta: null, speed: null });
       if (job.total) job.done = job.total;
+      if (job.playlist && Number.isFinite(msg.count)) job.count = msg.count;
       return true;
     case "error":
       job.state = "error";

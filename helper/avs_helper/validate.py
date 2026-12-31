@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 DEFAULT_FOLDER = "AllVidSave"
-MODES = ("video", "mp3", "m4a")
+MODES = ("video", "mkv", "mp3", "m4a")
 MAX_URL = 4096
 _BAD_CHARS = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]')
 _BLOCKED_HOSTS = ("localhost",)
@@ -146,9 +146,11 @@ def inside_downloads(path):
     return real
 
 
-def unique_base(directory, base):
-    """base, or 'base (2)' ... so a new download never replaces a file."""
+def unique_base(directory, base, folder=False):
+    """base, or 'base (2)' ... so a new download never replaces a file (or, for a playlist, a folder)."""
     def taken(name):
+        if folder:
+            return (directory / name).exists()
         return any(directory.glob(glob_escape(name) + ".*"))
     if not taken(base):
         return base

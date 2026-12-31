@@ -1,5 +1,9 @@
 // Turns what the network watcher saw plus what the page scan found into the list the popup shows.
-import { classify, dedupeKey, isHttp, isImageUrl, pickTitle, rankVideos } from "./media.js";
+import { classify, dedupeKey, isHttp, isImageUrl, pickTitle, playlistUrls, rankVideos } from "./media.js";
+
+function sameOrigin(a, b) {
+  try { return new URL(a).origin === new URL(b).origin; } catch { return true; }
+}
 
 function hash(s) {
   let h = 5381;
@@ -14,11 +18,18 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
   const matched = new Set(); // keys of network items that a <video> on the page accounts for
   const pic = (v) => v.poster || v.frame || ""; // the page's own poster first, then a still we grabbed
   // Rank every video from every frame together, best first, so the main video wins the page card.
-  const seenVideos = scans.flatMap((s) => (s.result || []).filter((v) => v && !((v.width < 40 || v.height < 40) && !v.duration)));
+  const seenVideos = scans.flatMap((s) => (s.result || []).filter((v) => v && (v.signal || !((v.width < 40 || v.height < 40) && !v.duration))));
   const ranked = rankVideos(seenVideos);
   for (const scan of [{ result: ranked }]) {
     for (const v of scan.result || []) {
-      if (v.src && isHttp(v.src)) {
+      if (v.signal && v.embed && isHttp(v.src)) {
+        // A player in a frame: hand its address to the helper, which knows the big video sites.
+        const key = dedupeKey(v.src);
+        if (!items.some((i) => i.key === key)) {
+          items.push({ url: v.src, key, kind: "page", mime: "", size: null, source: "page", referer: pageUrl, embed: true,
+            poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role });
+        }
+      } else if (v.src && isHttp(v.src)) {
         const key = dedupeKey(v.src);
         const hit = items.find((i) => i.key === key);
         if (hit) {
@@ -28,7 +39,10 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
           hit.domTitle = hit.domTitle || v.title;
           hit.role = hit.role === "main" ? "main" : v.role;
         } else {
-          const c = classify({ url: v.src, mime: "", size: null, resourceType: "media", status: 200 }) || { kind: "file", mime: "", size: null };
+          // A <video> tag's own address is a video whatever it is called. A metadata address only counts when it looks like media.
+          const c = classify({ url: v.src, mime: "", size: null, resourceType: v.signal ? "" : "media", status: 200 })
+            || (v.signal ? null : { kind: "file", mime: "", size: null });
+          if (!c) continue; // a metadata address that is not a media address: the page card or network list covers it
           matched.add(key);
           items.push({ url: v.src, key, kind: c.kind, mime: c.mime, size: null, source: "dom", referer: pageUrl,
             poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role });
@@ -38,12 +52,19 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
         const url = isHttp(v.frameUrl) ? v.frameUrl : pageUrl;
         if (isHttp(url) && !pageCard) {
           pageCard = { url, key: dedupeKey(url), kind: "page", mime: "", size: null, source: "page", referer: "",
-            poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role };
+            poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role, embed: !sameOrigin(url, pageUrl) };
         }
       }
     }
   }
   if (pageCard && !items.some((i) => i.key === pageCard.key)) items.unshift(pageCard);
+  // A playlist address (a YouTube list=, /playlist/ pages) gets its own card. The popup asks the helper and
+  // hides the card again when the address turns out to be one video or fails.
+  for (const url of playlistUrls(pageUrl)) {
+    const key = dedupeKey(url);
+    if (!items.some((i) => i.key === key)) items.unshift({ url, key, kind: "playlist", mime: "", size: null, source: "page", referer: pageUrl,
+      poster: "", duration: null, domTitle: "", role: "main" });
+  }
   // The network sees the file, the page sees the picture, and the two cannot be matched by address (Reddit hides
   // its video in a shadow root). Match by length instead: same length within 1.5 s means the same video.
   const withPic = seenVideos.filter((v) => isImageUrl(pic(v)) && v.duration);
@@ -65,7 +86,7 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
   }
   const cards = items.map((i) => ({
     id: hash(i.key), twinOf: i.twinKey ? hash(i.twinKey) : null, url: i.url, kind: i.kind, source: i.source, mime: i.mime, size: i.size,
-    poster: isImageUrl(i.poster) ? i.poster : null, duration: i.duration || null, referer: i.referer || null, pageUrl,
+    poster: isImageUrl(i.poster) ? i.poster : null, duration: i.duration || null, referer: i.referer || null, pageUrl, embed: !!i.embed,
     title: pickTitle({ domTitle: i.domTitle, url: i.url, pageTitle }),
     // Videos the page scan never matched stay "main": we know nothing against them.
     role: i.role || "main",

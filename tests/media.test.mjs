@@ -139,3 +139,63 @@ test("pickHeight", () => {
   assert.equal(pickHeight([{ h: 1080 }], 360), 1080);
   assert.equal(pickHeight([], 720), null);
 });
+
+test("weak names are spotted, real titles are not", () => {
+  for (const w of ["media", "20128621", "index", "Master", "9f8e7d6c5b4a39281716", "v", "output", "ab"]) assert.equal(m.isWeakName(w), true, w);
+  for (const ok of ["Big Buck Bunny", "Six minutes of a dude", "Episode 4"]) assert.equal(m.isWeakName(ok), false, ok);
+});
+
+test("betterTitle swaps a stock name for the real title from the lookup", () => {
+  assert.equal(m.betterTitle("media", "Six minutes of a dude"), "Six minutes of a dude");
+  assert.equal(m.betterTitle("20128621", "Real title"), "Real title");
+  assert.equal(m.betterTitle("My clip", "Other"), "My clip");        // a good name is kept
+  assert.equal(m.betterTitle("media", "index"), "media");           // a weak lookup title does not help
+  assert.equal(m.betterTitle("", ""), "video");
+});
+
+test("pickTitle skips stock file names and falls back to the page title", () => {
+  assert.equal(m.pickTitle({ url: "https://a.com/media.mp4", pageTitle: "Funny cat" }), "Funny cat");
+  assert.equal(m.pickTitle({ url: "https://a.com/20128621.mp4", pageTitle: "Funny cat" }), "Funny cat");
+  assert.equal(m.pickTitle({ url: "https://a.com/Big_Buck_Bunny.mp4", pageTitle: "P" }), "Big Buck Bunny");
+});
+
+test("tagOf names how the video is delivered", () => {
+  assert.equal(m.tagOf({ kind: "hls", url: "https://a.com/x.m3u8" }), "HLS");
+  assert.equal(m.tagOf({ kind: "dash", url: "https://a.com/x.mpd" }), "DASH");
+  assert.equal(m.tagOf({ kind: "file", url: "https://a.com/x.mp4" }), "MP4");
+  assert.equal(m.tagOf({ kind: "file", url: "https://a.com/x.webm" }), "WEBM");
+  assert.equal(m.tagOf({ kind: "audio", url: "https://a.com/x.mp3" }), "MP3");
+  assert.equal(m.tagOf({ kind: "page", url: "https://a.com/w" }), "HTML5");
+  assert.equal(m.tagOf({ kind: "page", url: "https://a.com/w", embed: true }), "EMBED");
+  assert.equal(m.tagOf({ kind: "file", url: "https://a.com/stream", mime: "video/mp4" }), "MP4");
+  assert.equal(m.tagOf({ kind: "file", url: "https://a.com/stream", mime: "" }), "FILE");
+  assert.equal(m.tagOf({ kind: "page", url: "https://a.com/l", info: { playlist: true } }), "PLAYLIST");
+  assert.equal(m.tagOf({ kind: "playlist", url: "https://a.com/l" }), "PLAYLIST");
+});
+
+test("playlistUrls finds playlist addresses and skips auto mixes", () => {
+  assert.deepEqual(m.playlistUrls("https://www.youtube.com/watch?v=abc&list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs"), ["https://www.youtube.com/playlist?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs"]);
+  assert.deepEqual(m.playlistUrls("https://www.youtube.com/watch?v=abc&list=RDabcdefghijk"), []);
+  assert.deepEqual(m.playlistUrls("https://www.youtube.com/watch?v=abc"), []);
+  assert.deepEqual(m.playlistUrls("https://site.com/playlist/12"), ["https://site.com/playlist/12"]);
+  assert.deepEqual(m.playlistUrls("https://site.com/post/12"), []);
+  assert.deepEqual(m.playlistUrls("not a url"), []);
+  assert.deepEqual(m.playlistUrls("chrome://settings"), []);
+});
+
+test("visibleCardIds drops a playlist card that is not a playlist", () => {
+  const list = { id: "p", kind: "playlist", source: "page", duration: null, info: null, failed: false };
+  assert.equal(m.visibleCardIds([list]).has("p"), true);                                  // still looking
+  assert.equal(m.visibleCardIds([{ ...list, info: { playlist: true } }]).has("p"), true); // confirmed
+  assert.equal(m.visibleCardIds([{ ...list, info: { title: "one video" } }]).has("p"), false);
+  assert.equal(m.visibleCardIds([{ ...list, failed: true }]).has("p"), false);
+  const v = { id: "v", kind: "file", source: "network", duration: 30, info: { duration: 30, heights: [] }, failed: false };
+  assert.deepEqual([...m.visibleCardIds([{ ...list, info: { playlist: true } }, v])].sort(), ["p", "v"]); // never merged with a video
+});
+
+test("classify: smooth streaming and f4m manifests are listed", () => {
+  assert.equal(c({ url: "https://a.com/show.ism/Manifest" }).kind, "smooth");
+  assert.equal(c({ url: "https://a.com/x", mime: "application/vnd.ms-sstr+xml" }).kind, "smooth");
+  assert.equal(c({ url: "https://a.com/x.f4m" }).kind, "smooth");
+  assert.equal(m.tagOf({ kind: "smooth", url: "https://a.com/show.ism/Manifest" }), "MSS");
+});

@@ -12,9 +12,10 @@ const els = {
   banner: $("banner"), videoList: $("video-list"), videoEmpty: $("video-empty"),
   minorBox: $("minor-box"), minorSum: $("minor-sum"), minorList: $("minor-list"),
   head: $("head"), headTitle: $("head-title"), headSub: $("head-sub"),
-  jobList: $("job-list"), jobEmpty: $("job-empty"), settingsBtn: $("btn-settings"), tabs: $("tabs"),
+  jobList: $("job-list"), jobEmpty: $("job-empty"), settingsBtn: $("btn-settings"), syncBtn: $("btn-sync"), tabs: $("tabs"),
 };
 els.settingsBtn.append(icon("sliders"));
+els.syncBtn.append(icon("sync"));
 
 let settings;
 let tabId = null;
@@ -43,7 +44,7 @@ function paintHead() {
   } else {
     const n = counts.videos;
     title = n ? `${n} video${n === 1 ? "" : "s"}` : "No videos yet";
-    sub = n ? (counts.minors ? `on this page, and ${counts.minors} small` : "found on this page") : "Press play, then check again";
+    sub = n ? (counts.minors ? `on this page, and ${counts.minors} small` : "found on this page") : "Press play, then sync";
   }
   els.headTitle.textContent = title;
   els.headSub.textContent = sub;
@@ -56,6 +57,7 @@ function show(next) {
   els.panelDownloads.hidden = next !== "downloads";
   els.panelSettings.hidden = !isSet;
   els.tabs.hidden = isSet;
+  els.syncBtn.hidden = isSet;
   els.tabs.style.setProperty("--i", next === "downloads" ? "1" : "0");
   els.settingsBtn.setAttribute("aria-pressed", String(isSet));
   for (const [tab, name] of [[els.tabVideos, "videos"], [els.tabDownloads, "downloads"]]) {
@@ -89,17 +91,19 @@ function arrange() {
   els.minorSum.textContent = `${minor} small video${minor === 1 ? "" : "s"} (side or preview)`;
   paintHead();
   els.videoEmpty.replaceChildren();
-  if (!main && !minor) renderEmpty(els.videoEmpty, { supported: lastSupported, onRescan: loadVideos });
+  if (!main && !minor) renderEmpty(els.videoEmpty, { supported: lastSupported, onRescan: sync });
 }
 
 async function loadVideos() {
   let res;
+  els.syncBtn.classList.add("spin");
   try {
     res = await send("cards", { tabId });
   } catch (e) {
     els.videoList.replaceChildren();
     els.videoEmpty.replaceChildren(emptyState({ ico: "alert", title: "Could not look at this page", text: e.message,
       action: button("Try again", { cls: "btn small", onclick: loadVideos }) }));
+    els.syncBtn.classList.remove("spin");
     return;
   }
   const ids = new Set(res.cards.map((c) => c.id));
@@ -116,7 +120,17 @@ async function loadVideos() {
   lastCards = res.cards;
   lastSupported = res.supported;
   arrange();
+  els.syncBtn.classList.remove("spin");
 }
+
+// Sync: look at the page again now, and start fresh lookups for cards that failed or are still waiting.
+async function sync() {
+  if (els.syncBtn.classList.contains("spin")) return;
+  for (const made of videoCards.values()) made.recheck?.();
+  await Promise.all([loadVideos(), loadJobs()]);
+  toast("Looked at this page again");
+}
+els.syncBtn.addEventListener("click", sync);
 
 async function checkHelper() {
   try {

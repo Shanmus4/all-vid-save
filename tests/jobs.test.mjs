@@ -75,3 +75,22 @@ test("speed and eta text", () => {
   assert.equal(j.formatEta(150), "3 min left");
   assert.equal(j.formatEta(-1), "");
 });
+
+test("a playlist job tracks which item is running and restarts the bar for each item", async () => {
+  const { newJob, applyMessage, fraction } = await import("../extension/src/jobs-model.js");
+  const j = newJob({ id: "p1", title: "Mix", site: "x", mode: "mkv", height: null, url: "https://a.com/l", playlist: true });
+  applyMessage(j, { type: "progress", phase: "download", done: 50, total: 100, index: 1, count: 3 });
+  assert.equal(fraction(j), 0.5);
+  applyMessage(j, { type: "progress", phase: "download", done: 5, total: 100, index: 2, count: 3 });
+  assert.deepEqual([j.index, j.count, fraction(j)], [2, 3, 0.05]);
+  applyMessage(j, { type: "done", path: "/x/Mix/001.mkv", name: "Mix", size: 9, count: 3 });
+  assert.equal(j.count, 3);
+  assert.equal(j.state, "done");
+});
+
+test("a single video job ignores playlist fields", async () => {
+  const { newJob, applyMessage } = await import("../extension/src/jobs-model.js");
+  const j = newJob({ id: "s1", title: "One", site: "x", mode: "video", height: 720, url: "https://a.com/v" });
+  applyMessage(j, { type: "progress", phase: "download", done: 5, total: 10, index: 2, count: 3 });
+  assert.equal(j.index, null);
+});

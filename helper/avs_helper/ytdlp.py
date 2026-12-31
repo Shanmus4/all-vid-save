@@ -5,10 +5,12 @@ the user's own yt-dlp config is ignored, no cookies, and no `--exec`.
 """
 import re
 
+AUDIO_MODES = ("mp3", "m4a")
 PROGRESS_PREFIX = "AVSP"
 POST_PREFIX = "AVSQ"
 _NUM = r"(?:\d+(?:\.\d+)?|NA)"
-_PROGRESS_RE = re.compile(r"^%s\|(%s)\|(%s)\|(%s)\|(%s)\|(%s)$" % ((PROGRESS_PREFIX,) + (_NUM,) * 5))
+_PROGRESS_RE = re.compile(r"^%s\|(%s)\|(%s)\|(%s)\|(%s)\|(%s)(?:\|(%s)\|(%s))?$" % ((PROGRESS_PREFIX,) + (_NUM,) * 7))
+PLAYLIST_MAX = 200  # a playlist download takes at most this many items, so one press cannot fill a disk
 
 BASE_ARGS = [
     "--ignore-config", "--no-exec", "--no-playlist", "--no-warnings",
@@ -18,21 +20,24 @@ BASE_ARGS = [
 
 
 def probe_cmd(ytdlp, url, referer=None):
-    cmd = [ytdlp] + BASE_ARGS + ["-J", "--skip-download"]
+    # --flat-playlist: a playlist address answers fast with titles only; a single video is unaffected.
+    cmd = [ytdlp] + BASE_ARGS + ["-J", "--skip-download", "--flat-playlist", "--playlist-end", "500"]
     if referer:
         cmd += ["--referer", referer]
     return cmd + ["--", url]
 
 
 def format_selector(mode, height):
-    if mode in ("mp3", "m4a"):
+    if mode in AUDIO_MODES:
         return "bestaudio/best"
     cap = "[height<=%d]" % height if height else ""
     return "bv*%s+ba/b%s/bv*+ba/b" % (cap, cap)
 
 
-def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file, referer=None):
-    out_tpl = base.replace("%", "%%") + ".%(ext)s"
+def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file, referer=None, playlist=False):
+    """base is the file name without extension. For a playlist it is the folder name; files inside are numbered."""
+    safe = base.replace("%", "%%")
+    out_tpl = safe + "/%(playlist_index)03d - %(title).120B.%(ext)s" if playlist else safe + ".%(ext)s"
     cmd = [ytdlp] + BASE_ARGS + [
         "--newline", "--match-filters", "!is_live",
         "-P", "home:" + str(out_dir), "-P", "temp:" + str(tmp_dir),
@@ -40,12 +45,19 @@ def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file,
         "-f", format_selector(mode, height),
         "--progress-template",
         "download:%s|%%(progress.downloaded_bytes)s|%%(progress.total_bytes)s|"
-        "%%(progress.total_bytes_estimate)s|%%(progress.speed)s|%%(progress.eta)s" % PROGRESS_PREFIX,
+        "%%(progress.total_bytes_estimate)s|%%(progress.speed)s|%%(progress.eta)s|"
+        "%%(info.playlist_index)s|%%(info.n_entries)s" % PROGRESS_PREFIX,
         "--progress-template", "postprocess:%s|%%(progress.postprocessor)s" % POST_PREFIX,
         "--print-to-file", "after_move:%(filepath)s", str(done_file),
     ]
+    if playlist:
+        # BASE_ARGS says --no-playlist; the later flag wins. One bad item must not stop the rest.
+        cmd += ["--yes-playlist", "--ignore-errors", "--playlist-end", str(PLAYLIST_MAX)]
     if mode == "video":
         cmd += ["-S", "res,vcodec:h264,acodec:aac", "--merge-output-format", "mp4"]
+    elif mode == "mkv":
+        # mkv holds nearly any codec, so take the best streams as they are and only change the wrapper
+        cmd += ["-S", "res", "--remux-video", "mkv", "--merge-output-format", "mkv"]
     else:
         cmd += ["-x", "--audio-format", mode, "--audio-quality", "0"]
     if referer:
@@ -58,13 +70,15 @@ def _num(text):
 
 
 def parse_progress(line):
-    """Return {'phase':'download', done,total,speed,eta} or {'phase':'convert'} or None."""
+    """Return {'phase':'download', done,total,speed,eta[,index,count]} or {'phase':'convert'} or None."""
     line = line.strip()
     m = _PROGRESS_RE.match(line)
     if m:
-        done, total, est, speed, eta = (_num(g) for g in m.groups())
-        total = total or est
-        return {"phase": "download", "done": done, "total": total, "speed": speed, "eta": eta}
+        done, total, est, speed, eta, index, count = (_num(g) if g else None for g in m.groups())
+        out = {"phase": "download", "done": done, "total": total or est, "speed": speed, "eta": eta}
+        if index and count and count > 1:
+            out["index"], out["count"] = int(index), int(count)
+        return out
     if line.startswith(POST_PREFIX + "|"):
         return {"phase": "convert", "step": line.split("|", 1)[1][:40]}
     return None
@@ -74,15 +88,56 @@ def _clean_url(value):
     return value if isinstance(value, str) and value.startswith(("http://", "https://")) else None
 
 
+def _summarize_playlist(info):
+    entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)]
+    count = info.get("playlist_count") if isinstance(info.get("playlist_count"), int) else len(entries)
+    thumb = _clean_url(info.get("thumbnail"))
+    if not thumb:
+        for e in entries:
+            thumb = _clean_url(e.get("thumbnail")) or next(
+                (_clean_url(t.get("url")) for t in reversed(e.get("thumbnails") or []) if isinstance(t, dict) and _clean_url(t.get("url"))), None)
+            if thumb:
+                break
+    return {
+        "playlist": True,
+        "title": str(info.get("title") or info.get("id") or "playlist")[:200],
+        "count": max(count, len(entries)),
+        "limit": PLAYLIST_MAX,
+        "items": [{"title": str(e.get("title") or "")[:120],
+                   "duration": e.get("duration") if isinstance(e.get("duration"), (int, float)) else None} for e in entries[:5]],
+        "thumbnail": thumb,
+        "uploader": str(info.get("uploader") or info.get("channel") or "")[:80] or None,
+        "site": str(info.get("extractor_key") or "")[:40] or None,
+        "drm": False, "is_live": False, "heights": [], "has_video": True, "has_audio": True, "duration": None,
+    }
+
+
+_HEIGHT_HINT = re.compile(r"(\d{3,4})p")
+
+
+def _height_of(f):
+    """Height of a format. Some sites only say it in a note like '720p', so read that too."""
+    h = f.get("height")
+    if isinstance(h, int) and h > 0:
+        return h
+    for key in ("format_note", "resolution", "format_id", "format"):
+        m = _HEIGHT_HINT.search(str(f.get(key) or ""))
+        if m:
+            return int(m.group(1))
+    res = re.fullmatch(r"\d+x(\d+)", str(f.get("resolution") or ""))
+    return int(res.group(1)) if res else None
+
+
 def summarize_info(info):
     """Reduce yt-dlp's big JSON to the few facts the popup needs (stays far under 1 MB)."""
     if not isinstance(info, dict):
         return {"error": "unreadable"}
     if info.get("_type") in ("playlist", "multi_video"):
-        entries = [e for e in (info.get("entries") or []) if e]
-        if len(entries) != 1:
-            return {"error": "playlist"}
-        info = entries[0]
+        entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)]
+        if len(entries) == 1 and "formats" in entries[0]:  # a "playlist" of one full video is just that video
+            info = entries[0]
+        else:
+            return _summarize_playlist(info)
     formats = [f for f in (info.get("formats") or []) if isinstance(f, dict)]
     if not formats and info.get("url"):
         formats = [info]
@@ -93,14 +148,14 @@ def summarize_info(info):
     audio_size = max((f.get("filesize") or f.get("filesize_approx") or 0 for f in audio), default=0)
     by_height = {}
     for f in video:
-        h = f.get("height")
-        if not isinstance(h, int) or h <= 0 or f.get("has_drm"):
+        h = _height_of(f)
+        if h is None or f.get("has_drm"):
             continue
         size = f.get("filesize") or f.get("filesize_approx") or 0
         if f.get("acodec") in (None, "none"):
             size += audio_size if size else 0
         by_height[h] = max(by_height.get(h, 0), size)
-    heights = [{"h": h, "size": by_height[h] or None} for h in sorted(by_height, reverse=True)][:20]
+    heights = [{"h": h, "size": by_height[h] or None} for h in sorted(by_height, reverse=True)][:30]
     return {
         "title": str(info.get("title") or info.get("id") or "video")[:200],
         "duration": info.get("duration") if isinstance(info.get("duration"), (int, float)) else None,

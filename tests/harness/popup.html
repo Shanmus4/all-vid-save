@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/extension/popup/popup.css">
 </head>
 <body>
+ <div class="shell">
   <header class="top">
     <div class="brand">
       <svg class="logo" viewBox="0 0 256 256" aria-hidden="true">
@@ -16,7 +17,10 @@
       </svg>
       <h1>All Vid Save</h1>
     </div>
-    <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" aria-pressed="false"></button>
+    <div class="top-actions">
+      <button id="btn-sync" class="icon-btn" type="button" aria-label="Sync: look at this page again"></button>
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" aria-pressed="false"></button>
+    </div>
   </header>
 
   <section class="head" id="head" aria-live="polite">
@@ -50,6 +54,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/tests/harness/stub.js"></script><script type="module" src="/extension/popup/popup.js"></script>
+  </div>
+  <script src="/tests/harness/stub.js"></script>
+  <script type="module" src="/extension/popup/popup.js"></script>
 </body>
 </html>

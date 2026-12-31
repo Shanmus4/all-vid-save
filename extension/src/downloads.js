@@ -4,6 +4,9 @@ import { newJob, findDuplicate, applyMessage, trim, markInterrupted, FINISHED } 
 import { loadSettings, pickHeight } from "./settings.js";
 import { isHttp } from "./media.js";
 
+const VIDEO_MODES = ["video", "mkv"];
+const MODES = [...VIDEO_MODES, "mp3", "m4a"];
+
 let jobs = [];
 let flushTimer = null;
 const ready = chrome.storage.local.get("jobs").then((o) => {
@@ -47,7 +50,7 @@ function siteOf(url) {
 function launch(job, settings) {
   try {
     startJob(job.id, {
-      url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined,
+      url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined, playlist: job.playlist || undefined,
       title: job.title, folder: settings.folder, bySite: settings.bySite, site: job.site,
     });
   } catch (e) {
@@ -56,17 +59,18 @@ function launch(job, settings) {
 }
 
 /** item: {url, referer, title, pageUrl, poster}. Returns the job (new or the one already running). */
-export async function download({ item, mode, height, info }) {
+export async function download({ item, mode, height, info, playlist }) {
   await ready;
   if (!item || !isHttp(item.url)) throw Object.assign(new Error("Not a web address."), { code: "bad_request" });
-  if (!["video", "mp3", "m4a"].includes(mode)) mode = "video";
+  if (!MODES.includes(mode)) mode = "video";
+  playlist = playlist === true;
   const settings = await loadSettings();
-  const h = mode === "video" ? (height ?? pickHeight(info?.heights, settings.quality) ?? (settings.quality || null)) : null;
+  const h = VIDEO_MODES.includes(mode) ? (height ?? pickHeight(info?.heights, settings.quality) ?? (settings.quality || null)) : null;
   const dup = findDuplicate(jobs, { url: item.url, mode, height: h });
   if (dup) return { job: dup, duplicate: true };
   const id = "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const job = newJob({ id, title: String(item.title || "video").slice(0, 200), site: item.site || siteOf(item.pageUrl || item.url), mode,
-    height: h, url: item.url, referer: isHttp(item.referer) ? item.referer : null, thumb: isHttp(item.poster) ? item.poster : null });
+    height: h, url: item.url, referer: isHttp(item.referer) ? item.referer : null, thumb: isHttp(item.poster) ? item.poster : null, playlist });
   jobs.unshift(job);
   launch(job, settings);
   await flush();
@@ -93,7 +97,7 @@ export async function retry(id) {
   if (!old || !FINISHED.has(old.state) || old.state === "done") return null;
   jobs = jobs.filter((x) => x !== old);
   return download({ item: { url: old.url, referer: old.referer, title: old.title, pageUrl: old.referer || old.url, site: old.site, poster: old.thumb },
-    mode: old.mode, height: old.height });
+    mode: old.mode, height: old.height, playlist: old.playlist });
 }
 
 export async function remove(id) {

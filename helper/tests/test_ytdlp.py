@@ -65,7 +65,7 @@ class InfoTests(unittest.TestCase):
         self.assertEqual(s["heights"], [])
 
     def test_playlist(self):
-        self.assertEqual(y.summarize_info({"_type": "playlist", "entries": [{}, {}]}), {"error": "playlist"})
+        self.assertTrue(y.summarize_info({"_type": "playlist", "entries": [{}, {}]})["playlist"])
         one = y.summarize_info({"_type": "playlist", "entries": [{"title": "A", "formats": []}]})
         self.assertEqual(one["title"], "A")
 
@@ -92,3 +92,51 @@ class InfoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlaylistAndFormatTests(unittest.TestCase):
+    def test_playlist_download_numbers_files_in_a_folder(self):
+        cmd = y.download_cmd("y", "https://a.com/list", mode="video", height=720, out_dir="/d", tmp_dir="/t",
+                             base="My 50% list", done_file="/t/d", playlist=True)
+        self.assertIn("--yes-playlist", cmd)
+        self.assertIn("--ignore-errors", cmd)
+        self.assertGreater(cmd.index("--yes-playlist"), cmd.index("--no-playlist"))  # the later flag wins
+        self.assertIn("My 50%% list/%(playlist_index)03d - %(title).120B.%(ext)s", cmd)
+        self.assertEqual(cmd[cmd.index("--playlist-end") + 1], str(y.PLAYLIST_MAX))
+
+    def test_single_download_stays_single(self):
+        cmd = y.download_cmd("y", "https://a.com/v", mode="video", height=None, out_dir="/d", tmp_dir="/t", base="b", done_file="/t/d")
+        self.assertIn("--no-playlist", cmd)
+        self.assertNotIn("--yes-playlist", cmd)
+
+    def test_mkv_remuxes_without_reencoding(self):
+        cmd = y.download_cmd("y", "https://a.com/v", mode="mkv", height=1080, out_dir="/d", tmp_dir="/t", base="b", done_file="/t/d")
+        self.assertEqual(cmd[cmd.index("--remux-video") + 1], "mkv")
+        self.assertEqual(cmd[cmd.index("--merge-output-format") + 1], "mkv")
+        self.assertIn("bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b", cmd)
+        self.assertNotIn("-x", cmd)
+
+    def test_progress_carries_playlist_position(self):
+        p = y.parse_progress("AVSP|10|100|NA|5|3|2|7")
+        self.assertEqual((p["index"], p["count"]), (2, 7))
+        self.assertNotIn("index", y.parse_progress("AVSP|10|100|NA|5|3|NA|NA"))
+        self.assertNotIn("index", y.parse_progress("AVSP|10|100|NA|5|3|1|1"))  # one item is not a playlist
+        self.assertEqual(y.parse_progress("AVSP|10|100|NA|5|3")["done"], 10.0)  # old short form still reads
+
+    def test_playlist_summary(self):
+        s = y.summarize_info({"_type": "playlist", "title": "Mix", "playlist_count": 19, "extractor_key": "YoutubeTab",
+                              "entries": [{"title": "A", "duration": 10, "thumbnails": [{"url": "https://i/x.jpg"}]}, {"title": "B"}]})
+        self.assertTrue(s["playlist"])
+        self.assertEqual((s["count"], s["title"], s["thumbnail"]), (19, "Mix", "https://i/x.jpg"))
+        self.assertEqual(len(s["items"]), 2)
+
+    def test_playlist_of_one_full_video_is_that_video(self):
+        s = y.summarize_info({"_type": "playlist", "entries": [{"title": "Solo", "formats": [{"vcodec": "avc1", "acodec": "aac", "height": 720}]}]})
+        self.assertNotIn("playlist", s)
+        self.assertEqual(s["heights"][0]["h"], 720)
+
+    def test_height_read_from_note_when_site_gives_none(self):
+        s = y.summarize_info({"title": "t", "formats": [{"vcodec": "x", "acodec": "aac", "format_note": "1440p60"},
+                                                         {"vcodec": "x", "acodec": "aac", "resolution": "1280x720"},
+                                                         {"vcodec": "x", "acodec": "aac", "height": 360}]})
+        self.assertEqual([q["h"] for q in s["heights"]], [1440, 720, 360])

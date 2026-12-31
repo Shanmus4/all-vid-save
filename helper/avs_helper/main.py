@@ -45,7 +45,8 @@ def handle(msg, send, jobs):
                     validate.validate_height(msg.get("height")),
                     str(msg.get("title") or "video")[:300],
                     str(msg.get("folder") or validate.DEFAULT_FOLDER)[:100],
-                    str(msg.get("site") or "")[:100] if msg.get("bySite") else None)
+                    str(msg.get("site") or "")[:100] if msg.get("bySite") else None,
+                    msg.get("playlist") is True)
             jobs.download(*args)
         elif kind == "cancel":
             jobs.cancel(validate.validate_job_id(msg.get("id")))
