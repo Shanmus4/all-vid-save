@@ -41,3 +41,9 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 - DRM (Netflix, Disney, paid streams), logins and paywalls are out of scope on purpose.
 - Chrome's popup closes when it loses focus. Downloads keep running in the background.
 - Chrome only. Single videos only (no playlists).
+
+## Main video versus side videos (2026-12-31)
+- Each video on screen gets a weight: size on screen, more if playing, more if in view.
+- "Small" if weight is under a quarter of the biggest, or under 160x90, or a muted looping preview that is not playing. Small ones go in a closed group "N small videos on this page".
+- One video alone, or no size info, stays main. Two similar sizes are both main.
+- Limit: a hidden (blob or protected) player has no size, so the page card rule applies. Nothing is deleted, only tucked away.
