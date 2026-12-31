@@ -2,6 +2,10 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.4.2
+
+- "Same as the website" is now chosen for the whole video, not for the quality on screen. It picks the format that needs the fewest conversions across every quality in the list, so a video such as a 4K YouTube one (H.264 only up to 1080p) starts as MKV, which is repacked at every quality, and not as MP4, which would show "converted" for 4K and 1440p and "original" for the rest. If you pick MP4 yourself, the list still shows the truth for each quality.
+
 ## 0.4.1
 
 - The default format is now "Same as the website". Each card works out which format the site serves as it is (for YouTube that is MP4) and starts there. Old settings that still hold the previous default move to this one; a format you pick yourself is kept.

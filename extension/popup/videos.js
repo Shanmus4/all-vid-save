@@ -101,7 +101,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     dur.textContent = seconds;
     dur.hidden = !seconds;
     if (info?.heights?.length && state.height == null) state.height = pickHeight(info.heights, settings.quality); // before the size is read
-    if (state.auto && info && !state.err) { state.auto = false; if (info.heights?.length) state.mode = siteFormat(info, state.height); } // once
+    if (state.auto && info && !state.err) { state.auto = false; if (info.heights?.length) state.mode = siteFormat(info); } // once
     const bytes = isList ? (info?.total_duration ? formatDuration(info.total_duration) + " in all" : "") : sizeFor(state);
     tag.textContent = tagOf({ kind: c.kind, url: c.url, mime: c.mime, embed: c.embed, info });
     tag.dataset.tag = tag.textContent.toLowerCase();

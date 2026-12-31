@@ -217,9 +217,12 @@ test("what the saved file is: words and the default format follow the site", asy
   assert.equal(kindOf(yt, 1080, "video"), "original");
   assert.equal(kindOf(yt, 1080, "mkv"), "remux");
   assert.equal(kindOf(yt, 1080, "mp3"), "recode");
-  assert.equal(siteFormat(yt, 1080), "video");
-  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "original" } }] }, 720), "mkv");
-  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "remux" } }] }, 720), "mkv");
-  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "recode" } }] }, 720), "video");
-  assert.equal(siteFormat(null, 720), "video");
+  assert.equal(siteFormat(yt), "video"); // MP4 original, MKV only repacked: MP4 has no conversion, MKV one repack
+  // a YouTube-like video: H.264 only up to 1080p, so MP4 is converted above it, while MKV is repacked at every quality
+  const mixed = { heights: [{ h: 2160, kinds: { video: "recode", mkv: "remux" } }, { h: 1440, kinds: { video: "recode", mkv: "remux" } }, { h: 1080, kinds: { video: "original", mkv: "remux" } }, { h: 720, kinds: { video: "original", mkv: "remux" } }] };
+  assert.equal(siteFormat(mixed), "mkv");
+  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "original" } }] }), "mkv");
+  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "recode", mkv: "recode" } }] }), "video"); // nothing is free: MP4
+  assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "original", mkv: "original" } }] }), "video"); // a tie goes to MP4
+  assert.equal(siteFormat(null), "video");
 });
