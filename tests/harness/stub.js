@@ -26,7 +26,7 @@ const infos = {
   d2: { title: "master", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
   d3: { title: "manifest", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
   d4: { title: "clip", duration: 384, has_video: true, has_audio: true, heights: [] },
-  c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, audio_sizes: { m4a: 9e6, mp3: 18e6 }, heights: [{ h: 2160, size: 900e6, sizes: { video: 900e6, mkv: 610e6 } }, { h: 1080, size: 210e6, sizes: { video: 210e6, mkv: 150e6 } }, { h: 720, size: 110e6, sizes: { video: 110e6, mkv: 80e6 }, est: true }, { h: 480, size: 55e6, sizes: { video: 55e6, mkv: 41e6 } }] },
+  c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, audio_sizes: { m4a: 9e6, mp3: 18e6 }, heights: [{ h: 2160, size: 900e6, sizes: { video: 900e6, mkv: 610e6 } }, { h: 1080, size: 210e6, sizes: { video: 210e6, mkv: 150e6 } }, { h: 720, size: 110e6, sizes: { video: 110e6, mkv: 80e6 }, est: true, estMkv: true }, { h: 480, size: 55e6, sizes: { video: 55e6, mkv: 41e6 } }] },
   c2: { title: "clip", duration: 42, has_video: true, has_audio: true, heights: [] },
   k1: { title: "Hover me (sample clip)", duration: 20, has_video: true, has_audio: true, heights: [] },
   c4: { title: "podcast", duration: 300, has_video: false, has_audio: true, heights: [] },
@@ -74,6 +74,6 @@ const handlers = {
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.3.0" }) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.3.1" }) },
   tabs: { query: async () => [{ id: 1 }] },
 };

@@ -39,7 +39,7 @@ function figures(j) {
   if (j.state === "running" || j.state === "converting") {
     const total = j.total || j.expected;
     const left = total ? `${formatBytes(j.done)} of ${j.total ? "" : "~"}${formatBytes(total)}` : j.done ? formatBytes(j.done) : "";
-    return [j.state === "converting" ? "Finishing the file" : left, j.state === "running" ? [formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") : ""];
+    return [j.state === "converting" ? (j.mode === "mkv" ? "Making the file smaller" : "Finishing the file") : left, j.state === "running" ? [formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") : ""];
   }
   if (j.state === "queued") return [j.expected ? `About ${formatBytes(j.expected)}` : "", ""];
   return ["", ""];

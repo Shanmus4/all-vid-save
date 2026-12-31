@@ -175,5 +175,46 @@ class PauseSkipTests(unittest.TestCase):
         self.assertTrue(prog and all(e["index"] == 1 and e["item"] == "One" for e in prog))
 
 
+class ShrinkTests(unittest.TestCase):
+    """MKV converts H.264 to HEVC and keeps the file when that does not help. Needs the real ffmpeg, no network."""
+
+    def setUp(self):
+        self.ffmpeg, self.ffprobe = tools.find_tool("ffmpeg"), tools.find_tool("ffprobe")
+        if not self.ffmpeg or not self.ffprobe:
+            self.skipTest("ffmpeg not installed")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.jobs = jobs_mod.Jobs(lambda m: None)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _clip(self, name, codec):
+        out = self.dir / name
+        import subprocess
+        subprocess.run([self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=4",
+                        "-c:v", codec, "-pix_fmt", "yuv420p", str(out)], check=True)
+        return out
+
+    def _codec(self, path):
+        import subprocess
+        r = subprocess.run([self.ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name", "-of", "default=nw=1:nk=1", str(path)], capture_output=True)
+        return r.stdout.decode().strip()
+
+    def test_h264_becomes_smaller_hevc(self):
+        clip = self._clip("a.mkv", "libx264")
+        before = clip.stat().st_size
+        self.assertEqual(self.jobs._shrink("s1", jobs_mod._Unit(), clip, self.dir), "ok")
+        self.assertEqual(self._codec(clip), "hevc")
+        self.assertLess(clip.stat().st_size, before)
+        self.assertEqual([p.name for p in self.dir.iterdir()], ["a.mkv"], "no temp file may be left")
+
+    def test_other_codecs_are_left_alone(self):
+        clip = self._clip("b.mkv", "mpeg2video")
+        before = clip.read_bytes()
+        self.jobs._shrink("s2", jobs_mod._Unit(), clip, self.dir)
+        self.assertEqual(clip.read_bytes(), before)
+
+
 if __name__ == "__main__":
     unittest.main()

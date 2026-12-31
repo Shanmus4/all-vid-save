@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 
 from . import tools, validate, ytdlp
@@ -110,7 +111,7 @@ class Jobs:
             done_file = tmp / "done.txt"
             cmd = ytdlp.download_cmd(exe, url, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
                                      base=base, done_file=done_file, referer=referer, playlist=playlist)
-            ok = self._run(job_id, unit, cmd, done_file, playlist)
+            ok = self._run(job_id, unit, cmd, done_file, playlist, mode, tmp)
             if not ok and not playlist:  # a stopped playlist keeps the items it finished
                 self._remove_leftovers(out_dir, base)
         except validate.InvalidInput as exc:
@@ -143,7 +144,7 @@ class Jobs:
                 self._send(dict(p, **(extra or {}), id=job_id, type="progress"))
         return send
 
-    def _run(self, job_id, unit, cmd, done_file, playlist=False):
+    def _run(self, job_id, unit, cmd, done_file, playlist=False, mode="video", tmp=None):
         status, errs = self._supervise(job_id, unit, cmd, self._progress_sender(job_id))
         if status in ("cancelled", "skipped"):
             self._send({"id": job_id, "type": "cancelled"})
@@ -156,6 +157,12 @@ class Jobs:
         if not paths:
             self._fail(job_id, "failed", "The download finished but the file is missing.")
             return False
+        if mode == "mkv" and not playlist and tmp:
+            self._send({"id": job_id, "type": "progress", "phase": "convert"})
+            for p in paths:
+                if self._shrink(job_id, unit, p, tmp) == "cancelled":
+                    self._send({"id": job_id, "type": "cancelled"})
+                    return False
         first = paths[0]
         msg = {"id": job_id, "type": "done", "path": str(first), "name": first.parent.name if playlist else first.name,
                "size": sum(self._size(p) for p in paths)}
@@ -202,6 +209,19 @@ class Jobs:
                 mark(todo, "skipped")
                 continue
             paths = self._final_paths(done_file) if status == "ok" else []
+            if paths and mode == "mkv":
+                self._send({"id": job_id, "type": "progress", "phase": "convert", "index": todo, "count": count, "item": titles[todo][:120]})
+                after = "ok"
+                for p in paths:
+                    after = self._shrink(job_id, unit, p, tmp)
+                    if after != "ok":
+                        break
+                if after == "cancelled":
+                    break
+                if after == "skipped":
+                    self._remove_leftovers(out_dir / base, stem.split("/", 1)[1])
+                    mark(todo, "skipped")
+                    continue
             if paths:
                 sizes[todo] = sum(self._size(p) for p in paths)
                 files += paths
@@ -221,6 +241,41 @@ class Jobs:
             return self._fail(job_id, *(last_error or ("failed", "The download failed.")))
         self._send({"id": job_id, "type": "done", "path": str(files[0]), "name": files[0].parent.name,
                     "size": sum(sizes.values()), "count": len(files)})
+
+    # MKV mode: a video the site only offers as H.264 is converted to HEVC, which is about a third to a half the size
+    # at the same look. VP9, AV1 and HEVC are kept as they are (converting them again would only lose quality).
+    # The Mac's own video chip does it first (fast); the software encoder is the fallback. If the result is not
+    # smaller, or anything fails, the original file stays. Returns "ok" | "cancelled" | "skipped".
+    ENCODERS = (("hevc_videotoolbox", "-q:v", "50"), ("libx265", "-crf", "27", "-preset", "veryfast", "-x265-params", "log-level=error"))
+
+    def _shrink(self, job_id, unit, path, tmp):
+        ffmpeg, ffprobe = tools.find_tool("ffmpeg"), tools.find_tool("ffprobe")
+        if not ffmpeg or not ffprobe:
+            return "ok"
+        try:
+            probe = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name",
+                                    "-of", "default=nw=1:nk=1", str(path)], capture_output=True, timeout=30, env=tools.tool_env(), stdin=subprocess.DEVNULL)
+        except (subprocess.TimeoutExpired, OSError):
+            return "ok"
+        if probe.stdout.decode("utf-8", "replace").strip().lower() not in ("h264", "mpeg4"):
+            return "ok"
+        before = self._size(path)
+        for enc, *opts in self.ENCODERS:
+            out = tmp / ("shrunk-%s.mkv" % uuid.uuid4().hex[:8])
+            cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", str(path),
+                   "-map", "0:v:0", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-c:v", enc] + opts + ["-tag:v", "hvc1", str(out)]
+            status, _errs = self._supervise(job_id, unit, cmd, lambda p: None)
+            if status in ("cancelled", "skipped"):
+                out.unlink(missing_ok=True)
+                return status
+            if status == "ok" and out.is_file() and 0 < self._size(out) < before:
+                try:
+                    os.replace(out, path)
+                except OSError:
+                    out.unlink(missing_ok=True)
+                return "ok"
+            out.unlink(missing_ok=True)
+        return "ok"
 
     # Run one command. If the user pauses, stop it and wait, then start it again: yt-dlp carries on from the
     # half file kept in the job's temp folder. Returns ("ok" | "failed" | "cancelled" | "skipped", error lines).

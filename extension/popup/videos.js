@@ -20,7 +20,7 @@ const probes = createQueue(2, ({ card, cb, dead }) => dead()
 // What decides whether a card needs redrawing. A grabbed still changes every scan, so it counts once.
 const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.twinOf, c.poster && c.poster.startsWith("data:") ? "still" : c.poster, c.embed, c.drm].join("|");
 
-const SAVING_LABEL = { queued: "Waiting", running: "Saving", converting: "Finishing", paused: "Paused" };
+const SAVING_LABEL = { queued: "Waiting", running: "Saving", converting: "Shrinking", paused: "Paused" };
 
 // Size of what will be saved, for the chosen format and quality. A leading "~" marks a guess from bitrate and length.
 function sizeFor({ card, info, mode, height }) {
@@ -29,7 +29,7 @@ function sizeFor({ card, info, mode, height }) {
   if (video) {
     const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
     const n = q?.sizes?.[mode] ?? q?.size ?? card.size;
-    return n ? (q?.est ? "~" : "") + formatBytes(n) : "";
+    return n ? ((mode === "mkv" ? q?.estMkv : q?.est) ? "~" : "") + formatBytes(n) : "";
   }
   const n = info?.audio_sizes?.[mode];
   return n ? (mode === "mp3" ? "~" : "") + formatBytes(n) : "";
@@ -140,7 +140,8 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     }));
     if (err && !BLOCKING[err.code]) {
       const retry = button("Check again", { cls: "link", onclick: () => { state.err = null; draw(); startProbe(true); } });
-      controls.append(h("p", { class: "meta err note" }, `Could not read the details (${err.message}) `, retry));
+      const calm = err.code === "botcheck"; // a robot check is not the video's fault: say so, and keep Save available
+      controls.append(h("p", { class: calm ? "meta note" : "meta err note" }, calm ? `${err.message} ` : `Could not read the details (${err.message}) `, retry));
     }
   }
 
@@ -151,7 +152,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     return dropdown({ cls: "quality", label: "Quality", value: state.height,
       options: hs.map((q) => {
         const n = q.sizes?.[state.mode] ?? q.size;
-        return { value: q.h, label: q.h + "p", hint: n ? (q.est ? "~" : "") + formatBytes(n) : "" };
+        return { value: q.h, label: q.h + "p", hint: n ? ((state.mode === "mkv" ? q.estMkv : q.est) ? "~" : "") + formatBytes(n) : "" };
       }),
       onChange: (v) => { state.height = Number(v); draw(); } }).el;
   }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "All Vid Save",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Finds the public videos on the page you are viewing and saves them to your Downloads folder.",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1XLo0yPOwLNMt2lWTCqzSf6+66MaHCDWVN/QJUQeawGLHRW8A99S7RFR+gnZt5W9HuZfQ1m/wzYK9uMbJ15abUGjFpLwx/l8IfMuE7hIQkk11uAQmm2hYITb3/xw3JYYWVVxG3OzXibX2XPzW7qhkb07vHAHX0uyVbA6h/lW8tNwej6E5V3dCi/zq8Mo7cI7RwyOZbDC31O6eGm3nxB2ieQUmICMA3m3yfUvqgRm8FZ93dqQAJhnwIJtAIfkV7spqbGH+2//Vhty+9Zx+fOoJ2j6eo619bT4DvY9sEBTDe3Oj9vI42Vf4ZEd7y4EYrDQl66gS+LGzE2R2OoHVAHkkQIDAQAB",

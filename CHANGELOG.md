@@ -2,6 +2,12 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.3.1
+
+- MKV now makes the file smaller. A video the site only offers as H.264 is converted to HEVC when saved as MKV (about half the size at the same look), using the Mac's own video chip first. Videos already in VP9, AV1 or HEVC are kept as they are. If the result is not smaller, the original file stays.
+- The size shown for MKV follows this. A leading "~" means a guess.
+- A site's robot check (for example YouTube asking this Mac to prove it is not a robot) is no longer reported as "needs a login or payment". It now says what it is, and Save stays available.
+
 ## 0.3.0
 
 - Pause and Continue for any download. While paused nothing runs; Continue picks up where it stopped. A paused download can be cancelled.

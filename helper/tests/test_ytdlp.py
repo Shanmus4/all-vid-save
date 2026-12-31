@@ -84,7 +84,10 @@ class InfoTests(unittest.TestCase):
 
     def test_errors(self):
         self.assertEqual(y.classify_error("ERROR: This video is DRM protected")[0], "drm")
-        self.assertEqual(y.classify_error("Sign in to confirm")[0], "login")
+        self.assertEqual(y.classify_error("Sign in to view this private video")[0], "login")
+        # YouTube's robot check says "Sign in" too, but it is not a login or payment wall
+        self.assertEqual(y.classify_error("ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser")[0], "botcheck")
+        self.assertEqual(y.classify_error("Use --cookies, --username and --password to provide account credentials. when logged-in")[0], "failed")
         self.assertEqual(y.classify_error("HTTP Error 403: Forbidden")[0], "blocked")
         self.assertEqual(y.classify_error("Unsupported URL: x")[0], "unsupported")
         self.assertEqual(y.classify_error("weird")[0], "failed")
@@ -141,8 +144,15 @@ class PlaylistAndFormatTests(unittest.TestCase):
         s = y.summarize_info({"title": "t", "duration": 100, "formats": fmts})
         h = s["heights"][0]
         self.assertEqual((h["sizes"]["video"], h["sizes"]["mkv"]), (350, 250))  # MP4 takes H.264, MKV the smaller VP9
+        self.assertFalse(h["estMkv"])
+
         self.assertEqual(s["audio_sizes"]["m4a"], 50)
         self.assertEqual(s["audio_sizes"]["mp3"], int(100 * 245000 / 8))
+
+    def test_mkv_of_plain_h264_is_a_guess_of_the_converted_size(self):
+        fmts = [{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000}, {"vcodec": "none", "acodec": "mp4a", "filesize": 100}]
+        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
+        self.assertEqual((h["sizes"]["video"], h["sizes"]["mkv"], h["estMkv"]), (1100, 550, True))
 
     def test_empty_playlist_page_is_not_a_playlist(self):
         self.assertEqual(y.summarize_info({"_type": "playlist", "title": "recommended", "entries": []}), {"error": "unsupported"})

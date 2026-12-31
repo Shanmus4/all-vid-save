@@ -160,6 +160,14 @@ def is_drm_site(url):
     return bool(_DRM_SITES.search(host + "."))
 
 
+SHRINK_CODECS = ("h264", "avc1", "mpeg4", "mp4v")  # MKV re-encodes these to HEVC; VP9, AV1 and HEVC are kept as they are
+SHRINK_GUESS = 0.5  # a typical HEVC result is about half of H.264; measured 0.34 on one cartoon clip, so this is cautious
+
+
+def _is_plain_h264(f):
+    return bool(f) and str(f.get("vcodec") or "").lower().startswith(SHRINK_CODECS)
+
+
 _MP4_CODECS = ("avc1", "h264", "mp4v")
 _MKV_CODECS = ("av01", "vp9", "vp09", "hev1", "hvc1", "h265", "avc1", "h264")  # the order yt-dlp prefers
 
@@ -216,8 +224,11 @@ def summarize_info(info):
     for h in sorted(by_height, reverse=True)[:30]:
         # MP4 mode prefers H.264 (plays everywhere); MKV mode takes the site's best codec, often AV1 or VP9, which is smaller.
         mp4, e1 = _size_of(_best(by_height[h], _MP4_CODECS), audio_size, duration)
-        mkv, e2 = _size_of(_best(by_height[h], _MKV_CODECS), audio_size, duration)
-        heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "est": bool((mp4 and e1) or (mkv and e2))})
+        pick = _best(by_height[h], _MKV_CODECS)
+        mkv, e2 = _size_of(pick, audio_size, duration)
+        if mkv and _is_plain_h264(pick):  # MKV will be converted to HEVC: roughly half the size
+            mkv, e2 = int(mkv * SHRINK_GUESS), True
+        heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "est": bool(mp4 and e1), "estMkv": bool(mkv and e2)})
     # a rough size for sound only: the best sound stream as it is, or about 245 kbit/s for MP3 (quality 0)
     audio_sizes = {"m4a": audio_size or None, "mp3": int(duration * 245000 / 8) if duration else None}
     return {
@@ -239,7 +250,10 @@ def summarize_info(info):
 
 _ERRORS = (
     (r"drm", "drm", "This video is copy protected (DRM). All Vid Save cannot save it."),
-    (r"sign in|log in|login|private video|members[- ]only|premium|subscribers only|requires? (payment|purchase|rental)|purchase|paywall",
+    # Checked before "login": the site is asking this Mac to prove it is not a bot. The video itself may be public.
+    (r"not a bot|captcha|unusual traffic|too many requests|http error 429", "botcheck",
+     "The site is asking this Mac to prove it is not a robot, so it will not hand out the video right now. Try again in a while."),
+    (r"sign in to (view|watch|see|confirm your age)|log in to|login required|private video|this video is private|members[- ]only|subscribers only|only available for registered|requires? (payment|purchase|rental)|purchase this|paywall",
      "login", "This video needs a login or payment. All Vid Save only saves public videos."),
     (r"is live|live event|live stream|will begin in", "live", "Live streams cannot be saved."),
     (r"http error 403|forbidden", "blocked", "The site refused the download (403). Reload the page, play the video once, and try again."),
