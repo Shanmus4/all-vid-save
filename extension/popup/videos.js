@@ -39,7 +39,11 @@ export function createCard(card, settings, onAdded) {
   };
 
   function draw() {
-    const { card: c, info, err } = state;
+    const { card: c, info } = state;
+    // The helper reports DRM and live streams as flags on a successful lookup: treat them like errors.
+    const err = state.err
+      || (info?.drm ? { code: "drm", message: "This video is copy protected (DRM). All Vid Save cannot save it." }
+        : info?.is_live ? { code: "live", message: "This is a live stream. It can be saved after it ends." } : null);
     title.textContent = (info?.title && c.kind === "page" ? info.title : c.title) || "video";
     setThumb(c.poster || info?.thumbnail);
     const dur = formatDuration(info?.duration ?? c.duration);

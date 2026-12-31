@@ -33,9 +33,14 @@ export function readTab(tabId) {
 }
 
 export function dropTab(tabId) {
-  memo.delete(tabId);
-  queues.delete(tabId);
-  return chrome.storage.session.remove(k(tabId)).catch(() => {});
+  // Wait for queued updates first, so a late write cannot bring a closed tab's list back.
+  const prev = queues.get(tabId) || Promise.resolve();
+  const done = prev.then(async () => {
+    memo.delete(tabId);
+    await chrome.storage.session.remove(k(tabId)).catch(() => {});
+  });
+  queues.set(tabId, done.catch(() => {}));
+  return done;
 }
 
 export async function setBadge(tabId, count) {

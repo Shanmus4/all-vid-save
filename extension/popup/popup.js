@@ -66,6 +66,12 @@ async function checkHelper() {
     await send("hello");
     els.banner.replaceChildren();
   } catch (e) {
+    if (e.code === "timeout" || e.code === "helper_closed") {
+      els.banner.replaceChildren(h("div", { class: "banner", role: "alert" },
+        h("h2", { text: "Helper is slow to start" }),
+        h("p", { text: "The helper did not answer yet. Reopen this window in a moment." })));
+      return;
+    }
     els.banner.replaceChildren(h("div", { class: "banner", role: "alert" },
       h("h2", { text: "Helper program not found" }),
       h("p", { text: "Saving needs a small helper on this Mac. In Terminal, go to the All Vid Save project folder and run this once, then reopen this window:" }),

@@ -65,7 +65,7 @@ export async function download({ item, mode, height, info }) {
   const dup = findDuplicate(jobs, { url: item.url, mode, height: h });
   if (dup) return { job: dup, duplicate: true };
   const id = "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const job = newJob({ id, title: String(item.title || "video").slice(0, 200), site: siteOf(item.pageUrl || item.url), mode,
+  const job = newJob({ id, title: String(item.title || "video").slice(0, 200), site: item.site || siteOf(item.pageUrl || item.url), mode,
     height: h, url: item.url, referer: isHttp(item.referer) ? item.referer : null, thumb: isHttp(item.poster) ? item.poster : null });
   jobs.unshift(job);
   launch(job, settings);
@@ -92,7 +92,7 @@ export async function retry(id) {
   const old = jobs.find((x) => x.id === id);
   if (!old || !FINISHED.has(old.state) || old.state === "done") return null;
   jobs = jobs.filter((x) => x !== old);
-  return download({ item: { url: old.url, referer: old.referer, title: old.title, pageUrl: old.referer || old.url, poster: old.thumb },
+  return download({ item: { url: old.url, referer: old.referer, title: old.title, pageUrl: old.referer || old.url, site: old.site, poster: old.thumb },
     mode: old.mode, height: old.height });
 }
 

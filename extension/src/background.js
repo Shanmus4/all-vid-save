@@ -43,16 +43,33 @@ async function tabCards(tabId) {
   return { supported: true, cards, pageUrl: url, pageTitle: tab.title || "" };
 }
 
+// Details already looked up, newest last. Kept in memory and capped, so it can never fill the
+// 10 MB session storage. shortcut: lost when the worker sleeps, then the lookup simply runs again.
+const PROBE_CACHE_MAX = 80;
+const FAIL_CACHE_MS = 30 * 1000;
+const probeCache = new Map();
 const probing = new Map();
+function cacheGet(url) {
+  const hit = probeCache.get(url);
+  if (!hit) return null;
+  if (hit.until && hit.until < Date.now()) { probeCache.delete(url); return null; }
+  probeCache.delete(url); probeCache.set(url, hit); // refresh position
+  return hit;
+}
+function cachePut(url, entry) {
+  probeCache.delete(url);
+  probeCache.set(url, entry);
+  while (probeCache.size > PROBE_CACHE_MAX) probeCache.delete(probeCache.keys().next().value);
+}
 async function cachedProbe(url, referer) {
-  const key = "probe:" + url;
-  const hit = (await chrome.storage.session.get(key))[key];
-  if (hit) return hit;
-  if (probing.has(key)) return probing.get(key);
+  const hit = cacheGet(url);
+  if (hit) { if (hit.error) throw hit.error; return hit.info; }
+  if (probing.has(url)) return probing.get(url);
   const p = probe(url, referer)
-    .then(async (info) => { await chrome.storage.session.set({ [key]: info }); return info; })
-    .finally(() => probing.delete(key));
-  probing.set(key, p);
+    .then((info) => { cachePut(url, { info }); return info; },
+      (error) => { cachePut(url, { error, until: Date.now() + FAIL_CACHE_MS }); throw error; })
+    .finally(() => probing.delete(url));
+  probing.set(url, p);
   return p;
 }
 

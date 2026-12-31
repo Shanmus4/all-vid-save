@@ -15,11 +15,20 @@ test("classify: streams and files", () => {
   assert.equal(c({ url: "https://a.com/blob", resourceType: "media" }).kind, "file");
 });
 
+test("classify: real names that merely contain segment-like letters stay listed", () => {
+  for (const name of ["segway-ride.mp4", "initial-test.mp4", "my-chunky-cat.mp4", "inside.mp4"]) {
+    assert.equal(c({ url: "https://a.com/" + name, size: 5e6 })?.kind, "file", name);
+  }
+});
+
 test("classify: things that are not videos", () => {
   for (const o of [
     { url: "https://a.com/seg1.ts" }, { url: "https://a.com/a.m4s" },
     { url: "https://a.com/v", mime: "video/mp2t" },
     { url: "https://a.com/logo.png", mime: "image/png" },
+    { url: "https://a.com/seg-12.mp4", size: 5e6 },           // a piece of a longer video
+    { url: "https://a.com/path/chunk_3.mp4", size: 5e6 },
+    { url: "https://a.com/init.mp4", size: 5e6 },
     { url: "https://a.com/v.mp4", size: 500 },               // tiny: ad pixel
     { url: "https://a.com/v.mp4", mime: "text/html" },        // error page named .mp4
     { url: "https://a.com/v.mp4", status: 404 },

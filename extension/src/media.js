@@ -8,6 +8,8 @@ const SEGMENT_MIME = /^(video\/mp2t|video\/iso\.segment|audio\/mp2t|application\
 const MIN_FILE_BYTES = 100 * 1000; // below this it is an ad pixel or a sound effect, not a video
 // Sites that serve video in tiny chunks. The page address handles these through yt-dlp instead.
 const CHUNK_HOSTS = /(^|\.)googlevideo\.com$/;
+// Names like seg-12.mp4, chunk_3.mp4, init.mp4 or frag7.mp4 are pieces of a longer video, not videos.
+const SEGMENT_NAME = /(^|[^a-z])(seg|segment|chunk|frag|fragment|init)[-_]?\d*\.(mp4|m4v|webm)$/i;
 const RANGE_PARAMS = ["range", "bytestart", "byteend", "rn", "rbuf", "bytes"];
 export const MAX_ITEMS_PER_TAB = 60;
 
@@ -58,6 +60,9 @@ export function classify({ url, mime = "", size = null, resourceType = "", statu
   const m = String(mime).split(";")[0].trim().toLowerCase();
   const ext = extOf(url);
   if (SEGMENT_EXT.has(ext) || SEGMENT_MIME.test(m)) return null;
+  try {
+    if (SEGMENT_NAME.test(new URL(url).pathname.split("/").pop() || "")) return null;
+  } catch { /* classify already checked the address */ }
   if (m.startsWith("image/") || m.startsWith("text/html") || m.startsWith("font/") || m === "text/css") return null;
 
   let kind = null;

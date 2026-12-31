@@ -19,6 +19,29 @@ class UrlTests(unittest.TestCase):
             with self.assertRaises(v.InvalidInput, msg=repr(bad)):
                 v.validate_url(bad)
 
+    def test_rejects_odd_local_spellings(self):
+        for bad in ["http://127.1/a", "http://2130706433/a", "http://0x7f.0.0.1/a", "http://0/a",
+                    "http://localhost./a", "http://100.64.0.1/a", "http://[::ffff:127.0.0.1]/a",
+                    "http://017700000001/a", "http://foo.localhost./a"]:
+            with self.assertRaises(v.InvalidInput, msg=repr(bad)):
+                v.validate_url(bad)
+
+    def test_rejects_name_that_resolves_to_private_address(self):
+        old = v._resolve
+        try:
+            v._resolve = lambda host: ["10.1.2.3"]
+            with self.assertRaises(v.InvalidInput):
+                v.validate_url("https://sneaky.example.com/a")
+            v._resolve = lambda host: ["93.184.216.34", "127.0.0.1"]
+            with self.assertRaises(v.InvalidInput):
+                v.validate_url("https://mixed.example.com/a")
+            v._resolve = lambda host: ["93.184.216.34"]
+            self.assertEqual(v.validate_url("https://ok.example.com/a"), "https://ok.example.com/a")
+            v._resolve = lambda host: []  # lookup failed: the download will fail on its own
+            self.assertEqual(v.validate_url("https://nx.example.com/a"), "https://nx.example.com/a")
+        finally:
+            v._resolve = old
+
     def test_optional(self):
         self.assertIsNone(v.validate_optional_url(None))
         self.assertIsNone(v.validate_optional_url(""))
@@ -79,6 +102,14 @@ class PathTests(unittest.TestCase):
         self.assertIsNone(v.inside_downloads(str(Path(self.tmp.name) / ".." / "x")))
         self.assertIsNone(v.inside_downloads(str(Path(self.tmp.name) / "missing.mp4")))
         self.assertIsNone(v.inside_downloads(None))
+
+    def test_only_media_files_can_be_opened(self):
+        for name, ok in [("a.mp4", True), ("a.MP3", True), ("a.m4a", True), ("a.webm", True), ("a.mkv", True),
+                         ("a.command", False), ("a.app", False), ("a", False), ("a.sh", False)]:
+            f = Path(self.tmp.name) / "AllVidSave" / name
+            f.parent.mkdir(exist_ok=True)
+            f.write_bytes(b"x")
+            self.assertEqual(v.inside_downloads(str(f)) is not None, ok, name)
 
     def test_unique_base(self):
         d = Path(self.tmp.name)

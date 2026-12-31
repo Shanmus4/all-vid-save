@@ -2,6 +2,7 @@
 import ipaddress
 import os
 import re
+import socket
 import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -11,6 +12,9 @@ MODES = ("video", "mp3", "m4a")
 MAX_URL = 4096
 _BAD_CHARS = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]')
 _BLOCKED_HOSTS = ("localhost",)
+# Only these file types may be opened from the extension. A page must never be able to
+# make the helper launch a script or an app that landed in Downloads.
+MEDIA_SUFFIXES = frozenset(".mp4 .m4v .mov .webm .mkv .mp3 .m4a .aac .ogg .opus .wav .flac .ts .flv .avi".split())
 
 
 class InvalidInput(ValueError):
@@ -28,24 +32,67 @@ def validate_url(url):
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
         raise InvalidInput("only http and https addresses are allowed")
-    host = (parts.hostname or "").lower()
+    host = (parts.hostname or "").lower().rstrip(".")
     if not host:
         raise InvalidInput("address has no host")
     if host in _BLOCKED_HOSTS or host.endswith(".localhost") or host.endswith(".local"):
         raise InvalidInput("local addresses are blocked")
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        ip = None
-    if ip and (ip.is_private or ip.is_loopback or ip.is_link_local
-               or ip.is_unspecified or ip.is_reserved or ip.is_multicast):
+    ip = _numeric_host(host)
+    addresses = [ip] if ip else _resolve(host)
+    if any(not _is_public(a) for a in addresses):
         raise InvalidInput("local or private addresses are blocked")
-    # shortcut: a name that resolves to a private address is not caught here.
+    # shortcut: the name is checked now, but yt-dlp looks it up again and follows redirects,
+    # so a hostile site could still switch to a private address. Replace with a pinned address
+    # or a proxy if this helper ever runs where the local network holds anything sensitive.
     return url
 
 
+def _numeric_host(host):
+    """The address when host is spelled as a number (127.1, 0x7f.0.0.1, 2130706433, [::1]), else None."""
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    if re.fullmatch(r"[0-9a-fx.]+", host) and re.search(r"[0-9]", host):
+        try:
+            return ipaddress.IPv4Address(socket.inet_aton(host))
+        except (OSError, ValueError):
+            return None
+    return None
+
+
+def _resolve(host):
+    """Every address the name points to. Empty when the lookup fails (the download will then fail too)."""
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        return []
+    found = []
+    for info in infos:
+        try:
+            found.append(ipaddress.ip_address(info[4][0].split("%")[0]))
+        except ValueError:
+            continue
+    return found
+
+
+def _is_public(ip):
+    if isinstance(ip, str):
+        ip = ipaddress.ip_address(ip)
+    mapped = getattr(ip, "ipv4_mapped", None)
+    if mapped:
+        ip = mapped
+    return ip.is_global and not ip.is_multicast
+
+
 def validate_optional_url(url):
-    return None if url in (None, "") else validate_url(url)
+    """A bad referer is dropped, not fatal: the download can still work without it."""
+    if url in (None, ""):
+        return None
+    try:
+        return validate_url(url)
+    except InvalidInput:
+        return None
 
 
 def clean_name(text, fallback, max_bytes=150):
@@ -86,7 +133,7 @@ def resolve_dir(folder, site=None):
 
 
 def inside_downloads(path):
-    """True when path exists as a file under Downloads. Used before open or reveal."""
+    """The real path when it is an existing media file under Downloads, else None. Used before open or reveal."""
     if not isinstance(path, str) or not path or "\x00" in path:
         return None
     root = downloads_root().resolve()
@@ -94,13 +141,15 @@ def inside_downloads(path):
         real = Path(path).resolve(strict=True)
     except (OSError, RuntimeError):
         return None
-    return real if root in real.parents else None
+    if root not in real.parents or real.suffix.lower() not in MEDIA_SUFFIXES:
+        return None
+    return real
 
 
 def unique_base(directory, base):
     """base, or 'base (2)' ... so a new download never replaces a file."""
     def taken(name):
-        return any(directory.glob(_glob_escape(name) + ".*"))
+        return any(directory.glob(glob_escape(name) + ".*"))
     if not taken(base):
         return base
     n = 2
@@ -109,7 +158,7 @@ def unique_base(directory, base):
     return "%s (%d)" % (base, n)
 
 
-def _glob_escape(text):
+def glob_escape(text):
     return re.sub(r"([\[\]*?])", r"[\1]", text)
 
 

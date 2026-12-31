@@ -23,7 +23,11 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 | Helper missing | Banner with the one command to run |
 | Chrome closed during a download | Job is cancelled by the helper and shown as interrupted next time |
 | Disk almost full | Helper refuses with a clear message |
-| Local or private addresses (localhost, 192.168...) | Refused by the helper |
+| Local or private addresses (localhost, 192.168..., 127.1, 2130706433, names that resolve to a private address) | Refused by the helper |
+| Stopped or failed download | Half file removed, stubborn process killed after 5 seconds |
+| Only media files can be opened from the list | Scripts or apps in Downloads are refused |
+| Pieces named seg-12.mp4, chunk_3.mp4, init.mp4 | Not listed as videos |
+| Lookup fails | Failure remembered 30 seconds, so the popup does not hammer the site |
 | Odd file names, slashes, dots, very long names | Cleaned, "(2)" added when the name exists |
 | MP3 from a clip with no sound | Clear "no audio" message |
 | Probe fails or times out | Card shows the reason and a Try again link |
@@ -31,6 +35,7 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 | Popup reopened mid download | Jobs come back from storage, progress continues |
 
 ## Known limits (honest list)
+- A hostile site could still redirect yt-dlp to a private address after the helper checked the name (the check is done once, up front). Fine for a personal tool on public videos. Noted in validate.py as a shortcut.
 - Not tested in a real Chrome yet: Chrome starting the helper from the Documents folder (macOS may ask permission), and a full download from a live page. First real run is the owner's check.
 - Sites that rebuild each request with one time tokens may fail when yt-dlp tries again. The extension forwards the page address as referer, which fixes most.
 - DRM (Netflix, Disney, paid streams), logins and paywalls are out of scope on purpose.

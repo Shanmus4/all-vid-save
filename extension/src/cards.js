@@ -39,7 +39,7 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
   if (pageCard && !items.some((i) => i.key === pageCard.key)) items.unshift(pageCard);
   return items.map((i) => ({
     id: hash(i.key), url: i.url, kind: i.kind, source: i.source, mime: i.mime, size: i.size,
-    poster: i.poster || null, duration: i.duration || null, referer: i.referer || null, pageUrl,
+    poster: isHttp(i.poster) ? i.poster : null, duration: i.duration || null, referer: i.referer || null, pageUrl,
     title: pickTitle({ domTitle: i.domTitle, url: i.url, pageTitle }),
   }));
 }

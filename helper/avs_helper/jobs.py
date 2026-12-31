@@ -13,6 +13,7 @@ from . import tools, validate, ytdlp
 MAX_PARALLEL = 3
 MIN_FREE_BYTES = 300 * 1000 * 1000
 PROBE_TIMEOUT = 75
+KILL_AFTER = 5  # seconds between the polite stop and the hard kill
 
 
 class Jobs:
@@ -76,7 +77,9 @@ class Jobs:
             done_file = tmp / "done.txt"
             cmd = ytdlp.download_cmd(exe, url, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
                                      base=base, done_file=done_file, referer=referer)
-            self._run(job_id, cmd, done_file, mode)
+            ok = self._run(job_id, cmd, done_file, mode)
+            if not ok:
+                self._remove_leftovers(out_dir, base)
         except validate.InvalidInput as exc:
             self._fail(job_id, "bad_request", str(exc))
         except OSError as exc:
@@ -97,6 +100,9 @@ class Jobs:
                                 env=tools.tool_env(), start_new_session=True)
         with self._lock:
             self._procs[job_id] = proc
+            cancelled_early = job_id in self._cancelled
+        if cancelled_early:  # cancel arrived before the process existed
+            self._stop(proc)
         err_lines = []
         t = threading.Thread(target=self._drain, args=(proc.stderr, err_lines), daemon=True)
         t.start()
@@ -110,16 +116,33 @@ class Jobs:
                 self._send(dict(p, id=job_id, type="progress"))
         proc.wait()
         t.join(timeout=2)
+        for pipe in (proc.stdout, proc.stderr):
+            pipe.close()
         if self._is_cancelled(job_id):
-            return self._send({"id": job_id, "type": "cancelled"})
+            self._send({"id": job_id, "type": "cancelled"})
+            return False
         if proc.returncode != 0:
             code, msg = ytdlp.classify_error("\n".join(err_lines[-12:]))
-            return self._fail(job_id, code, msg)
+            self._fail(job_id, code, msg)
+            return False
         path = self._final_path(done_file)
         if not path:
-            return self._fail(job_id, "failed", "The download finished but the file is missing.")
+            self._fail(job_id, "failed", "The download finished but the file is missing.")
+            return False
         self._send({"id": job_id, "type": "done", "path": str(path), "name": path.name,
                     "size": path.stat().st_size})
+        return True
+
+    @staticmethod
+    def _remove_leftovers(out_dir, base):
+        """A stopped or failed job must not leave a half file next to the good ones.
+        base is unique to this job (unique_base), so base.* can only be ours."""
+        for f in out_dir.glob(validate.glob_escape(base) + ".*"):
+            try:
+                if f.is_file():
+                    f.unlink()
+            except OSError:
+                pass
 
     @staticmethod
     def _drain(stream, sink):
@@ -141,10 +164,25 @@ class Jobs:
             self._cancelled.add(job_id)
             proc = self._procs.get(job_id)
         if proc and proc.poll() is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                pass
+            self._stop(proc)
+
+    @staticmethod
+    def _stop(proc):
+        """Ask the process group to stop; kill it for good if it ignores that."""
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            return
+
+        def hard_kill():
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+        t = threading.Timer(KILL_AFTER, hard_kill)
+        t.daemon = True
+        t.start()
 
     def cancel_all(self):
         with self._lock:

@@ -13,7 +13,7 @@ _PROGRESS_RE = re.compile(r"^%s\|(%s)\|(%s)\|(%s)\|(%s)\|(%s)$" % ((PROGRESS_PRE
 BASE_ARGS = [
     "--ignore-config", "--no-exec", "--no-playlist", "--no-warnings",
     "--no-colors", "--no-cache-dir", "--socket-timeout", "30", "--retries", "5",
-    "--fragment-retries", "5", "--no-part", "--no-mtime",
+    "--fragment-retries", "5", "--no-mtime",
 ]
 
 
