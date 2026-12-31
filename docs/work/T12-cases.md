@@ -86,8 +86,12 @@ Written from how browsers and players work, and from what was built and tested h
 | Closed shadow DOM or a cross origin frame the page hides | Some ad tech and custom players | The page cannot be read from outside. The network watcher still sees the stream. The tag and the picture may be missing | Partly |
 | Live streams | Live events | Refused with a clear message | Out of scope |
 | Login needed, members only, paid, private | Instagram stories from private accounts, courses | Refused. No cookies are read and no login is done | Out of scope on purpose |
-| DRM (Widevine, FairPlay, PlayReady) | Netflix, Disney+, Prime Video, Apple TV+ | Refused with "copy protected (DRM)". The video is encrypted and the key only exists inside the browser's protected module. Getting around that breaks the rule of this project and copyright law in many countries | Out of scope on purpose |
+| DRM (Widevine, FairPlay, PlayReady) | Netflix, Disney+, Prime Video, Apple TV+, Hulu, Max | Marked at once, before any lookup: by site name (a fixed list), and by the page asking the browser's protected module to play the video (`mediaKeys`). The card says "copy protected (DRM)" and has no Save button. The video is encrypted and the key only exists inside the browser's protected module. Getting around that breaks the rule of this project and copyright law in many countries | Out of scope on purpose |
 
 Not done on purpose: reading the page's cookies, signing in for the user, intercepting the DRM key, or recording the screen.
 
 Instagram and similar sites: the extension never signs in and sends no cookies, so no account is involved in a save. That protects the account, but it also means many posts that need a login will be refused. The site's own rules about automated saving still apply, and its servers may slow down or block an address that asks too often. There is no promise either way.
+
+### Netflix and similar (T26, answered 2026-12-31)
+A way that works does not exist inside this project's rules. The video file is encrypted; the only thing that holds the key is a sealed part of the browser (or the phone and TV chips). Every known "way" is one of: stripping the key (illegal in many countries, and against the project brief), recording the screen (the same copyright problem, and low quality), or logging in as you (not done here). What the extension does instead: it recognises these sites and the browser's lock, says so plainly on the card, and does not show a Save button that would fail.
+If a site only needs a login or a purchase but has no lock, that is a different case: still refused, because the project never signs in.

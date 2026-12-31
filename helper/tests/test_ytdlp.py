@@ -140,3 +140,19 @@ class PlaylistAndFormatTests(unittest.TestCase):
                                                          {"vcodec": "x", "acodec": "aac", "resolution": "1280x720"},
                                                          {"vcodec": "x", "acodec": "aac", "height": 360}]})
         self.assertEqual([q["h"] for q in s["heights"]], [1440, 720, 360])
+
+
+class DrmSiteTests(unittest.TestCase):
+    def test_known_locked_sites(self):
+        for u in ["https://www.netflix.com/title/1", "https://www.disneyplus.com/video/x", "https://www.primevideo.com/detail/x",
+                  "https://play.max.com/x", "https://tv.apple.com/show/x", "https://www.hulu.com/watch/x", "https://open.spotify.com/track/x"]:
+            self.assertTrue(y.is_drm_site(u), u)
+
+    def test_other_sites_and_lookalikes_are_not_blocked(self):
+        for u in ["https://example.org/watch", "https://notnetflix.example.com/a", "https://vimeo.com/1", "https://www.youtube.com/watch?v=a",
+                  "https://example.com/netflix.com/x", "", None, "not a url"]:
+            self.assertFalse(y.is_drm_site(u), u)
+
+    def test_plain_web_page_is_not_a_video(self):
+        self.assertEqual(y.summarize_info({"extractor_key": "Generic", "title": "Watch X | Site", "formats": []}), {"error": "unsupported"})
+        self.assertNotIn("error", y.summarize_info({"extractor_key": "Generic", "title": "clip", "url": "https://a.com/v.mp4", "ext": "mp4"}))

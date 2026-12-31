@@ -144,6 +144,13 @@ export function tagOf({ kind, url, mime = "", source = "", embed = false, info =
   return known || (kind === "audio" ? "AUDIO" : "FILE");
 }
 
+// Sites whose video is always locked (DRM). Same list idea as the helper; the popup uses it to say so at once.
+const DRM_HOSTS = /(^|\.)(netflix|disneyplus|hulu|primevideo|max|hbomax|peacocktv|paramountplus|crunchyroll|hotstar|jiocinema|sonyliv|zee5|spotify|canalplus|dazn|viaplay)\.[a-z.]+$|^tv\.apple\.com$/i;
+
+export function isDrmSite(url) {
+  try { return DRM_HOSTS.test(new URL(url).hostname); } catch { return false; }
+}
+
 const PLAYLIST_PATH = /\/(playlists?|sets|showcases?|albums?|series|courses?)\//i;
 
 /** Playlist addresses worth trying for the open page. The helper decides whether they really are playlists. */

@@ -199,3 +199,8 @@ test("classify: smooth streaming and f4m manifests are listed", () => {
   assert.equal(c({ url: "https://a.com/x.f4m" }).kind, "smooth");
   assert.equal(m.tagOf({ kind: "smooth", url: "https://a.com/show.ism/Manifest" }), "MSS");
 });
+
+test("isDrmSite knows the locked streaming sites and nothing else", () => {
+  for (const u of ["https://www.netflix.com/watch/1", "https://www.disneyplus.com/video/x", "https://www.primevideo.com/detail/x", "https://tv.apple.com/show/x", "https://open.spotify.com/track/x", "https://www.netflix.co.uk/x"]) assert.equal(m.isDrmSite(u), true, u);
+  for (const u of ["https://example.org/watch", "https://notnetflix.example.com/a", "https://vimeo.com/1", "https://example.com/netflix.com/x", "bad"]) assert.equal(m.isDrmSite(u), false, u);
+});

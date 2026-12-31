@@ -2,6 +2,13 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.2.1 (2026-12-31)
+- Fix: the page scan crashed inside every page (a helper function was outside the part Chrome copies into the page), so no video was found. Now covered by a test that runs the scan the way Chrome does.
+- Sync is renamed Reload. The empty message has a plain icon, no green disc.
+- Reload turns its icon and softens the list while it works; it never moves on hover.
+- Wider toast message. About is shorter.
+- Locked (DRM) sites such as Netflix are marked at once, with no Save button. A plain web page that holds no video is no longer shown as a video.
+
 ## 0.2.0 (2026-12-31)
 - Playlists: a YouTube `list=` address or a `/playlist/` page shows one playlist card with the video count. "Save all" saves every item into a numbered folder, up to 200 items.
 - MKV is a new format next to MP4, MP3 and M4A. It keeps the original video and sound, so nothing is re-encoded.

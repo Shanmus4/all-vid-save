@@ -11,7 +11,7 @@ A personal Chrome extension that lists the videos on the page you are viewing an
 - A small tag on each card says how the video is delivered: HLS, DASH, MP4, WEBM, MP3, HTML5 (a player on the page) or EMBED (a player in a frame).
 - Formats: MP4, MKV (keeps the original video and sound), MP3, M4A. Every quality the video offers is listed.
 - Playlists: a playlist address shows a playlist card. "Save all" saves up to 200 items into one numbered folder.
-- Hover a card to see a 5 second silent preview of its thumbnail. Sync looks at the page again.
+- Hover a card to see a 5 second silent preview of its thumbnail. Reload looks at the page again.
 - Files are named after the video's title.
 
 ## How it works

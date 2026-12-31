@@ -128,6 +128,20 @@ def _height_of(f):
     return int(res.group(1)) if res else None
 
 
+# Sites whose video is always locked (DRM). yt-dlp reads their public title page as a "generic" video with no
+# real formats, so without this a Save button would appear and then fail.
+_DRM_SITES = re.compile(r"(^|\.)(netflix|disneyplus|hulu|primevideo|max|hbomax|peacocktv|paramountplus|tv\.apple|crunchyroll|"
+                        r"hotstar|jiocinema|sonyliv|zee5|spotify|canalplus|dazn|viaplay|skygo|now\.?tv)\.", re.I)
+
+
+def is_drm_site(url):
+    try:
+        host = re.match(r"https?://([^/:?#]+)", url or "", re.I).group(1)
+    except AttributeError:
+        return False
+    return bool(_DRM_SITES.search(host + "."))
+
+
 def summarize_info(info):
     """Reduce yt-dlp's big JSON to the few facts the popup needs (stays far under 1 MB)."""
     if not isinstance(info, dict):
@@ -139,6 +153,8 @@ def summarize_info(info):
         else:
             return _summarize_playlist(info)
     formats = [f for f in (info.get("formats") or []) if isinstance(f, dict)]
+    if not formats and not info.get("url") and info.get("extractor_key") == "Generic":
+        return {"error": "unsupported"}  # a plain web page, not a video
     if not formats and info.get("url"):
         formats = [info]
     # codec "none" means the stream has none; a missing value means yt-dlp does not know (plain files)

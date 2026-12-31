@@ -55,6 +55,8 @@ export function scanPage() {
       width: v.videoWidth || v.clientWidth || 0,
       height: v.videoHeight || v.clientHeight || 0,
       title: label(v),
+      // mediaKeys is set when the page asked the browser's protected module to play this video: that is DRM
+      drm: !!v.mediaKeys,
       frameUrl: location.href,
     };
     if (!srcs.size) srcs.add("");
@@ -66,12 +68,10 @@ export function scanPage() {
       if (out.length >= 40) return out;
     }
   }
-  return out.concat(pageSignals(abs, pageImage)).slice(0, 60);
-}
 
-// Places a page announces its video without a playing <video> tag. All of these are read only, and each
-// result is just a web address: the helper (yt-dlp) is what decides whether it really holds a video.
-function pageSignals(abs, pageImage) {
+  // Places a page announces its video without a playing <video> tag. All of these are read only, and each
+  // result is just a web address: the helper (yt-dlp) is what decides whether it really holds a video.
+  const pageSignals = () => {
   const found = [];
   const seen = new Set();
   const add = (src, extra) => {
@@ -121,4 +121,6 @@ function pageSignals(abs, pageImage) {
     }
   }
   return found;
+  };
+  return out.concat(pageSignals()).slice(0, 60);
 }

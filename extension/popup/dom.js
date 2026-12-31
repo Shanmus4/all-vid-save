@@ -11,6 +11,8 @@ const ICONS = {
   alert: "M12 8v5M12 17h.01M10.3 4.3 3 17a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z",
   check: "M5 12l5 5 9-10",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+  empty: "M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 5v14M16 5v14M3 3l18 18",
+  lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z",
   list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   sync: "M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4",
   external: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
@@ -50,8 +52,8 @@ export function button(label, { cls = "btn", ico, onclick, title, disabled } = {
   return b;
 }
 
-export function emptyState({ ico, title, text, action }) {
-  return h("div", { class: "state" },
+export function emptyState({ ico, title, text, action, plain = false }) {
+  return h("div", { class: plain ? "state plain" : "state" },
     h("div", { class: "art" }, icon(ico)),
     h("h2", { text: title }),
     h("p", { text }),

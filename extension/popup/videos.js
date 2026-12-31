@@ -6,6 +6,7 @@ import { createQueue } from "../src/queue.js";
 import { attachPreview } from "./preview.js";
 
 const BLOCKING = { drm: 1, login: 1, live: 1 };
+const DRM_TEXT = "This video is copy protected (DRM). All Vid Save cannot save it.";
 const FORMATS = [["video", "MP4"], ["mkv", "MKV"], ["mp3", "MP3"], ["m4a", "M4A"]];
 const VIDEO_MODES = ["video", "mkv"];
 
@@ -14,7 +15,7 @@ const probes = createQueue(2, ({ card, cb }) =>
   send("probe", { url: card.url, referer: card.referer }).then((info) => cb(info, null), (err) => cb(null, err)));
 
 // What decides whether a card needs redrawing. A grabbed still changes every scan, so it counts once.
-const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.twinOf, c.poster && c.poster.startsWith("data:") ? "still" : c.poster, c.embed].join("|");
+const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.twinOf, c.poster && c.poster.startsWith("data:") ? "still" : c.poster, c.embed, c.drm].join("|");
 
 export function createCard(card, settings, onAdded, onChange) {
   const state = { card, info: null, err: null, mode: settings.format, height: null, busy: false };
@@ -51,7 +52,7 @@ export function createCard(card, settings, onAdded, onChange) {
     const { card: c, info } = state;
     // The helper reports DRM and live streams as flags on a successful lookup: treat them like errors.
     const err = state.err
-      || (info?.drm ? { code: "drm", message: "This video is copy protected (DRM). All Vid Save cannot save it." }
+      || (c.drm || info?.drm ? { code: "drm", message: DRM_TEXT }
         : info?.is_live ? { code: "live", message: "This is a live stream. It can be saved after it ends." } : null);
     const isList = !!info?.playlist || c.kind === "playlist";
     root.classList.toggle("playlist", isList);
@@ -137,6 +138,7 @@ export function createCard(card, settings, onAdded, onChange) {
   }
 
   function startProbe(front) {
+    if (state.card.drm) return; // the page already says the player is locked: no need to ask yt-dlp
     probes.add({ card: state.card, cb: (info, err) => {
       if (info) state.info = info; else state.err = err;
       draw();
@@ -159,9 +161,9 @@ export function createCard(card, settings, onAdded, onChange) {
 
 export function renderEmpty(el, { supported, onRescan }) {
   el.replaceChildren(supported
-    ? emptyState({ ico: "sync", title: "No videos found yet",
-        text: "Press play on the video, then sync. Some sites only show their video after it starts.",
-        action: button("Sync", { cls: "btn small", ico: "sync", onclick: onRescan }) })
-    : emptyState({ ico: "film", title: "Open a web page",
+    ? emptyState({ ico: "empty", plain: true, title: "No videos found yet",
+        text: "Press play on the video, then reload. Some sites only show their video after it starts.",
+        action: button("Reload", { cls: "btn small", ico: "sync", onclick: onRescan }) })
+    : emptyState({ ico: "empty", plain: true, title: "Open a web page",
         text: "All Vid Save looks for videos on normal web pages. This page has none to look at." }));
 }

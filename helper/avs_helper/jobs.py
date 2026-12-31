@@ -27,6 +27,9 @@ class Jobs:
 
     # ---- probe -------------------------------------------------------
     def probe(self, req_id, url, referer):
+        if ytdlp.is_drm_site(url):
+            return self._send({"id": req_id, "type": "error", "code": "drm",
+                               "message": "This site locks its videos (DRM). All Vid Save cannot save them."})
         exe = tools.find_tool("yt-dlp")
         if not exe:
             return self._send({"id": req_id, "type": "error", "code": "no_ytdlp",
@@ -46,10 +49,15 @@ class Jobs:
             return self._send({"id": req_id, "type": "error", "code": "unsupported",
                                "message": "Could not read this video's details."})
         summary = ytdlp.summarize_info(info)
+        if summary.get("error") == "unsupported":
+            return self._send({"id": req_id, "type": "error", "code": "unsupported",
+                               "message": "No downloadable video was found at this address."})
         self._send({"id": req_id, "type": "info", "info": summary})
 
     # ---- download ----------------------------------------------------
     def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False):
+        if ytdlp.is_drm_site(url):
+            return self._fail(job_id, "drm", "This site locks its videos (DRM). All Vid Save cannot save them.")
         exe = tools.find_tool("yt-dlp")
         if not exe:
             return self._fail(job_id, "no_ytdlp", "yt-dlp was not found on this Mac.")

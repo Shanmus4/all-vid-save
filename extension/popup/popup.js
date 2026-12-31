@@ -44,7 +44,7 @@ function paintHead() {
   } else {
     const n = counts.videos;
     title = n ? `${n} video${n === 1 ? "" : "s"}` : "No videos yet";
-    sub = n ? (counts.minors ? `on this page, and ${counts.minors} small` : "found on this page") : "Press play, then sync";
+    sub = n ? (counts.minors ? `on this page, and ${counts.minors} small` : "found on this page") : "Press play, then reload";
   }
   els.headTitle.textContent = title;
   els.headSub.textContent = sub;
@@ -96,14 +96,12 @@ function arrange() {
 
 async function loadVideos() {
   let res;
-  els.syncBtn.classList.add("spin");
   try {
     res = await send("cards", { tabId });
   } catch (e) {
     els.videoList.replaceChildren();
     els.videoEmpty.replaceChildren(emptyState({ ico: "alert", title: "Could not look at this page", text: e.message,
       action: button("Try again", { cls: "btn small", onclick: loadVideos }) }));
-    els.syncBtn.classList.remove("spin");
     return;
   }
   const ids = new Set(res.cards.map((c) => c.id));
@@ -120,15 +118,22 @@ async function loadVideos() {
   lastCards = res.cards;
   lastSupported = res.supported;
   arrange();
-  els.syncBtn.classList.remove("spin");
 }
 
-// Sync: look at the page again now, and start fresh lookups for cards that failed or are still waiting.
+// Reload: look at the page again now, and retry cards whose lookup failed. The icon turns and the list softens
+// only while this runs after a press, never during the quiet background refresh. It always shows for a moment,
+// so a fast answer still reads as "done" and not as "nothing happened".
+const RELOAD_MIN_MS = 650;
 async function sync() {
   if (els.syncBtn.classList.contains("spin")) return;
+  els.syncBtn.classList.add("spin");
+  els.panelVideos.classList.add("refreshing");
   for (const made of videoCards.values()) made.recheck?.();
-  await Promise.all([loadVideos(), loadJobs()]);
-  toast("Looked at this page again");
+  const floor = new Promise((r) => setTimeout(r, RELOAD_MIN_MS));
+  await Promise.all([loadVideos(), loadJobs(), floor]);
+  els.syncBtn.classList.remove("spin");
+  els.panelVideos.classList.remove("refreshing");
+  toast(counts.videos ? `Found ${counts.videos} video${counts.videos === 1 ? "" : "s"}` : "No videos found yet");
 }
 els.syncBtn.addEventListener("click", sync);
 

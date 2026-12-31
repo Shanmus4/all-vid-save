@@ -199,3 +199,12 @@ test("a YouTube page with a list address also gets a playlist card", () => {
   assert.equal(cards[0].kind, "playlist");
   assert.equal(cards[0].url, "https://www.youtube.com/playlist?list=PL590L5WQmH8fJ54F369BLDSqIwcs-TCfs");
 });
+
+test("a card from a locked streaming site, or a video the page locked with a browser key, is flagged drm", () => {
+  const locked = buildCards({ netItems: [net("https://cdn.example.net/a.mpd", { kind: "dash" })], scans: [], pageUrl: "https://www.netflix.com/watch/1", pageTitle: "Show" });
+  assert.equal(locked[0].drm, true);
+  const keyed = buildCards({ netItems: [], scans: [{ frameId: 0, result: [{ src: "", blob: true, drm: true, width: 640, height: 360, duration: 60, frameUrl: pageUrl }] }], pageUrl, pageTitle: "Page" });
+  assert.equal(keyed[0].drm, true);
+  const plain = buildCards({ netItems: [net("https://example.org/a.mp4")], scans: [], pageUrl, pageTitle: "Page" });
+  assert.equal(plain[0].drm, false);
+});

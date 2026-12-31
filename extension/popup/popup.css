@@ -42,7 +42,10 @@ button { cursor: pointer; }
 /* ---- Top bar and heading ------------------------------------------------------------ */
 .top { display: flex; align-items: center; justify-content: space-between; padding: var(--s4) var(--s4) 0 var(--s5); }
 .top-actions { display: flex; gap: 2px; }
-.icon-btn.spin svg { animation: spin 0.8s linear infinite; }
+.icon-btn.spin { background: var(--field); }
+.icon-btn.spin svg { animation: spin 0.9s var(--ease) infinite; }
+#panel-videos { transition: opacity var(--t-color), filter var(--t-color); }
+#panel-videos.refreshing { opacity: 0.55; filter: saturate(0.8); }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.005em; }
 .logo { width: 30px; height: 30px; }
@@ -51,7 +54,9 @@ button { cursor: pointer; }
 .lg-bar { fill: var(--lilac); }
 .icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink); transition: background-color var(--t-color), transform var(--t-press); }
 .icon-btn:hover { background: var(--field-hover); }
-.icon-btn:active { transform: scale(0.92); }
+.icon-btn:active { transform: scale(0.88); }
+.icon-btn:active svg { transform: rotate(-30deg); }
+.icon-btn svg { transition: transform var(--t-press); }
 .icon-btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 .icon-btn svg, .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -147,6 +152,8 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s4) va
 /* ---- Empty and message states -------------------------------------------------------------- */
 .state { text-align: center; padding: 32px var(--s4); }
 .state .art { width: 56px; height: 56px; margin: 0 auto var(--s3); border-radius: 50%; background: var(--green); color: var(--ink); display: grid; place-items: center; }
+.state.plain .art { background: transparent; width: auto; height: auto; color: var(--icon-muted); }
+.state.plain .art svg { width: 44px; height: 44px; stroke-width: 1.5; }
 .state .art svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .state h2 { font-size: 17px; font-weight: 800; }
 .state p { color: var(--muted); margin: var(--s1) 0 var(--s3); }
@@ -169,7 +176,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s4) va
 .set-head h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
 .saved { color: var(--ok); font-size: 12px; font-weight: 700; }
 
-.toast { position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 16px); background: var(--ink); color: var(--on-ink); padding: 9px 16px; border-radius: var(--r-pill); font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.3s var(--ease); max-width: 320px; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 16px); width: max-content; min-width: 200px; max-width: calc(100% - 40px); text-align: center; background: var(--ink); color: var(--on-ink); padding: 12px 22px; border-radius: var(--r-pill); font-weight: 700; opacity: 0; pointer-events: none; box-shadow: 0 10px 24px -10px rgb(20 10 50 / 0.5); transition: opacity 0.2s, transform 0.3s var(--ease); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -185,13 +192,8 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s4) va
 }
 
 /* ---- About ----------------------------------------------------------------------------------- */
-.about { display: flex; flex-direction: column; gap: var(--s2); }
-.about .name { display: flex; align-items: center; gap: var(--s3); }
-.about .name .logo { width: 40px; height: 40px; }
+.about { display: flex; flex-direction: column; gap: var(--s1); }
 .about h3 { font-size: 17px; font-weight: 800; }
 .about .ver { color: var(--muted); font-size: 12px; }
-.about dl { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--s3); margin: 0; font-size: 12px; }
-.about dt { color: var(--muted); }
-.about dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.about .links { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s1); }
+.about .links { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
 .about a.btn { text-decoration: none; }

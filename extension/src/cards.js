@@ -1,5 +1,5 @@
 // Turns what the network watcher saw plus what the page scan found into the list the popup shows.
-import { classify, dedupeKey, isHttp, isImageUrl, pickTitle, playlistUrls, rankVideos } from "./media.js";
+import { classify, dedupeKey, isDrmSite, isHttp, isImageUrl, pickTitle, playlistUrls, rankVideos } from "./media.js";
 
 function sameOrigin(a, b) {
   try { return new URL(a).origin === new URL(b).origin; } catch { return true; }
@@ -52,7 +52,7 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
         const url = isHttp(v.frameUrl) ? v.frameUrl : pageUrl;
         if (isHttp(url) && !pageCard) {
           pageCard = { url, key: dedupeKey(url), kind: "page", mime: "", size: null, source: "page", referer: "",
-            poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role, embed: !sameOrigin(url, pageUrl) };
+            poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role, embed: !sameOrigin(url, pageUrl), drm: !!v.drm };
         }
       }
     }
@@ -86,7 +86,7 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
   }
   const cards = items.map((i) => ({
     id: hash(i.key), twinOf: i.twinKey ? hash(i.twinKey) : null, url: i.url, kind: i.kind, source: i.source, mime: i.mime, size: i.size,
-    poster: isImageUrl(i.poster) ? i.poster : null, duration: i.duration || null, referer: i.referer || null, pageUrl, embed: !!i.embed,
+    poster: isImageUrl(i.poster) ? i.poster : null, duration: i.duration || null, referer: i.referer || null, pageUrl, embed: !!i.embed, drm: !!i.drm || isDrmSite(i.url) || isDrmSite(pageUrl),
     title: pickTitle({ domTitle: i.domTitle, url: i.url, pageTitle }),
     // Videos the page scan never matched stay "main": we know nothing against them.
     role: i.role || "main",

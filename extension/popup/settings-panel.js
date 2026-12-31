@@ -57,12 +57,7 @@ function aboutCard() {
   const v = chrome.runtime.getManifest().version;
   const link = (label, href) => h("a", { class: "btn small ghost", href, target: "_blank", rel: "noopener noreferrer" }, label, icon("external"));
   return h("div", { class: "card about", style: "margin-top:12px" },
-    h("div", { class: "name" }, h("div", {}, h("h3", { text: ABOUT.name }), h("p", { class: "ver", text: `Version ${v}` }))),
-    h("p", { class: "hint-text", text: ABOUT.tagline }),
-    h("dl", {},
-      h("dt", { text: "Made by" }), h("dd", { text: ABOUT.author }),
-      h("dt", { text: "Licence" }), h("dd", { text: ABOUT.license }),
-      h("dt", { text: "Saving engine" }), h("dd", { text: ABOUT.engine })),
-    h("div", { class: "links" }, link("Source on GitHub", ABOUT.repo), link("Report a problem", ABOUT.repo + "/issues"), link("Licence", ABOUT.repo + "/blob/main/LICENSE")),
-    h("p", { class: "hint-text", text: ABOUT.notice }));
+    h("h3", { text: ABOUT.name }),
+    h("p", { class: "ver", text: `Version ${v} · by ${ABOUT.author} · ${ABOUT.license}` }),
+    h("div", { class: "links" }, link("GitHub", ABOUT.repo), link("Report a problem", ABOUT.repo + "/issues")));
 }
