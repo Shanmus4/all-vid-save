@@ -9,6 +9,7 @@ import { dropdown, closeMenus } from "./menu.js";
 const BLOCKING = { drm: 1, login: 1, live: 1 };
 const DRM_TEXT = "This video is copy protected (DRM). All Vid Save cannot save it.";
 const FORMATS = [["video", "MP4"], ["mkv", "MKV"], ["mp3", "MP3"], ["m4a", "M4A"]];
+const DEFAULT_VALUE = "default";
 const VIDEO_MODES = ["video", "mkv"];
 const isYouTube = (u) => /^https?:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be)\//i.test(u || "");
 
@@ -39,8 +40,10 @@ function sizeFor({ card, info, mode, height }) {
 }
 
 export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
-  // "auto" = the format the website itself serves. It is worked out once the lookup answers; until then MP4 shows.
-  const state = { card, info: null, err: null, mode: settings.format === "auto" ? "video" : settings.format, auto: settings.format === "auto", height: null, busy: false, job: null };
+  // "def" = follow the default (the Settings choice; "Same as the website" is worked out once the lookup answers, until then MP4 shows).
+  // Picking a format by hand turns it off; picking "Default" in the list turns it back on.
+  const state = { card, info: null, err: null, mode: "video", def: true, height: null, busy: false, job: null };
+  const defaultMode = () => (settings.format !== "auto" ? settings.format : state.info?.heights?.length && !state.err ? siteFormat(state.info) : "video");
   const pic = h("div", { class: "pic" }, icon("film"));
   const dur = h("span", { class: "dur", hidden: true });
   const hint = h("span", { class: "hint", "aria-hidden": "true" });
@@ -101,7 +104,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     dur.textContent = seconds;
     dur.hidden = !seconds;
     if (info?.heights?.length && state.height == null) state.height = pickHeight(info.heights, settings.quality); // before the size is read
-    if (state.auto && info && !state.err) { state.auto = false; if (info.heights?.length) state.mode = siteFormat(info); } // once
+    if (state.def) state.mode = defaultMode();
     const bytes = isList ? (info?.total_duration ? formatDuration(info.total_duration) + " in all" : "") : sizeFor(state);
     tag.textContent = tagOf({ kind: c.kind, url: c.url, mime: c.mime, embed: c.embed, info });
     tag.dataset.tag = tag.textContent.toLowerCase();
@@ -128,9 +131,11 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     if (audioOnly && VIDEO_MODES.includes(state.mode)) state.mode = "mp3";
     if (noAudio && !VIDEO_MODES.includes(state.mode)) state.mode = "video";
 
-    const fmt = dropdown({ cls: "fmt", label: "Save as", value: state.mode, onChange: (v) => { state.mode = v; state.auto = false; draw(); },
-      options: FORMATS.map(([value, label]) => ({ value, label,
-        disabled: (VIDEO_MODES.includes(value) && audioOnly) || (!VIDEO_MODES.includes(value) && noAudio) })) });
+    const blocked = (value) => (VIDEO_MODES.includes(value) && audioOnly) || (!VIDEO_MODES.includes(value) && noAudio);
+    const labelOf = (value) => (FORMATS.find(([v]) => v === value) || [])[1] || "";
+    const fmt = dropdown({ cls: "fmt", label: "Save as", value: state.def ? DEFAULT_VALUE : state.mode,
+      onChange: (v) => { state.def = v === DEFAULT_VALUE; if (!state.def) state.mode = v; draw(); },
+      options: [{ value: DEFAULT_VALUE, label: "Default · " + labelOf(state.mode), short: labelOf(state.mode) }, ...FORMATS.map(([value, label]) => ({ value, label, disabled: blocked(value) }))] });
     controls.append(fmt.el);
 
     if (isList) {

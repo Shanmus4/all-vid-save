@@ -208,3 +208,24 @@ test("a card from a locked streaming site, or a video the page locked with a bro
   const plain = buildCards({ netItems: [net("https://example.org/a.mp4")], scans: [], pageUrl, pageTitle: "Page" });
   assert.equal(plain[0].drm, false);
 });
+
+test("a player stream piece in a video tag does not become a card; the page card stands in", () => {
+  const page = "https://example.org/watch";
+  const cards = buildCards({
+    netItems: [],
+    scans: [{ frameId: 0, result: [{ src: "https://cdn.example.net/videoplayback?id=1", width: 640, height: 360, duration: 30 }] }],
+    pageUrl: page, pageTitle: "Page",
+  });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].url, page);
+  assert.ok(!cards.some((c) => /videoplayback/.test(c.url)));
+});
+
+test("a YouTube Studio page offers the watch address, not the Studio address", () => {
+  const cards = buildCards({
+    netItems: [],
+    scans: [{ frameId: 0, result: [{ src: "blob:https://studio.youtube.com/x", blob: true, width: 640, height: 360, duration: 30, frameUrl: "https://studio.youtube.com/video/IcM6-y1itog/edit" }] }],
+    pageUrl: "https://studio.youtube.com/video/IcM6-y1itog/edit", pageTitle: "Studio",
+  });
+  assert.deepEqual(cards.map((c) => c.url), ["https://www.youtube.com/watch?v=IcM6-y1itog"]);
+});

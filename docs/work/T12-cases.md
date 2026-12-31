@@ -97,3 +97,6 @@ Instagram and similar sites: the extension never signs in and sends no cookies (
 ### Netflix and similar (T26, answered 2026-12-31)
 A way that works does not exist inside this project's rules. The video file is encrypted; the only thing that holds the key is a sealed part of the browser (or the phone and TV chips). Every known "way" is one of: stripping the key (illegal in many countries, and against the project brief), recording the screen (the same copyright problem, and low quality), or logging in as you (not done here). What the extension does instead: it recognises these sites and the browser's lock, says so plainly on the card, and does not show a Save button that would fail.
 If a site only needs a login or a purchase but has no lock, that is a different case: still refused, because the project never signs in.
+
+### YouTube Studio and raw player pieces (1 Jan 2027)
+Studio's edit page plays the video through a raw stream piece ("videoplayback" on googlevideo or another host). That piece cannot be saved alone (403 outside the player), so it is never listed. The page offers the public watch address of the video instead. Limit: Studio only works for videos in your own channel; a private or unlisted video still needs the signed-in switch in Settings, and a video that is not yet public may be refused.

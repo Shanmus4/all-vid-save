@@ -14,14 +14,14 @@ export function closeMenus(within) {
 }
 
 /**
- * options: [{ value, label, hint?, disabled? }]. The button shows the picked label; the list shows label and hint.
+ * options: [{ value, label, short?, hint?, disabled? }]. The button shows the picked short (or label); the list shows label and hint.
  * Returns { el, set(value) }.
  */
 export function dropdown({ options, value, onChange, label, cls = "", id, disabled = false }) {
   const shown = h("span", { class: "dd-text" });
   const trigger = h("button", { type: "button", class: "dd " + cls, id, "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": label, disabled },
     shown, icon("chevron"));
-  const paint = () => { shown.textContent = (options.find((o) => o.value === value) || options[0] || {}).label || ""; };
+  const paint = () => { const o = options.find((x) => x.value === value) || options[0] || {}; shown.textContent = o.short || o.label || ""; };
   paint();
   let menu = null;
 

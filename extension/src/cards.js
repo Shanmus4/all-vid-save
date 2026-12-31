@@ -1,5 +1,5 @@
 // Turns what the network watcher saw plus what the page scan found into the list the popup shows.
-import { classify, dedupeKey, isDrmSite, isHttp, isImageUrl, pickTitle, playlistUrls, rankVideos } from "./media.js";
+import { classify, dedupeKey, isDrmSite, isHttp, isImageUrl, isPlayerChunk, pickTitle, playlistUrls, rankVideos, studioWatchUrl } from "./media.js";
 
 function sameOrigin(a, b) {
   try { return new URL(a).origin === new URL(b).origin; } catch { return true; }
@@ -29,6 +29,10 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
           items.push({ url: v.src, key, kind: "page", mime: "", size: null, source: "page", referer: pageUrl, embed: true,
             poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role });
         }
+      } else if (v.src && isHttp(v.src) && isPlayerChunk(v.src)) {
+        // The player's own stream piece: the real video is reached from the page or its embed, never from this.
+        if (isHttp(pageUrl) && !pageCard) pageCard = { url: pageUrl, key: dedupeKey(pageUrl), kind: "page", mime: "", size: null, source: "page", referer: "",
+          poster: pic(v), duration: v.duration, domTitle: v.title, role: v.role, embed: false, drm: !!v.drm };
       } else if (v.src && isHttp(v.src)) {
         const key = dedupeKey(v.src);
         const hit = items.find((i) => i.key === key);
@@ -56,6 +60,14 @@ export function buildCards({ netItems, scans, pageUrl, pageTitle }) {
         }
       }
     }
+  }
+  // A YouTube Studio page is the owner's view of a public video: ask for it by its watch address.
+  const watch = studioWatchUrl(pageUrl);
+  if (watch) {
+    const id = new URL(watch).searchParams.get("v");
+    if (!items.some((i) => i.url.includes(id))) items.unshift({ url: watch, key: dedupeKey(watch), kind: "page", mime: "", size: null, source: "page",
+      referer: "", poster: "", duration: null, domTitle: "", role: "main" });
+    pageCard = null; // Studio's own address is not a video address
   }
   if (pageCard && !items.some((i) => i.key === pageCard.key)) items.unshift(pageCard);
   // A playlist address (a YouTube list=, /playlist/ pages) gets its own card. The popup asks the helper and

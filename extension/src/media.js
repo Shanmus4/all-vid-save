@@ -8,6 +8,25 @@ const SEGMENT_MIME = /^(video\/mp2t|video\/iso\.segment|audio\/mp2t|application\
 const MIN_FILE_BYTES = 100 * 1000; // below this it is an ad pixel or a sound effect, not a video
 // Sites that serve video in tiny chunks. The page address handles these through yt-dlp instead.
 const CHUNK_HOSTS = /(^|\.)googlevideo\.com$/;
+// A player's own stream pieces ("videoplayback") cannot be saved alone and always answer 403 outside the player.
+const CHUNK_PATH = /\/videoplayback(\/|$)/i;
+
+/** True for a raw piece of a site player's stream: never a video of its own. */
+export function isPlayerChunk(url) {
+  try {
+    const u = new URL(url);
+    return CHUNK_HOSTS.test(u.hostname) || CHUNK_PATH.test(u.pathname);
+  } catch { return false; }
+}
+
+/** YouTube Studio edit pages (studio.youtube.com/video/ID/...) map to the public watch address, or null. */
+export function studioWatchUrl(pageUrl) {
+  try {
+    const u = new URL(pageUrl);
+    const m = u.hostname === "studio.youtube.com" && u.pathname.match(/^\/video\/([\w-]{6,20})(\/|$)/);
+    return m ? "https://www.youtube.com/watch?v=" + m[1] : null;
+  } catch { return null; }
+}
 // Names like seg-12.mp4, chunk_3.mp4, init.mp4 or frag7.mp4 are pieces of a longer video, not videos.
 const SEGMENT_NAME = /(^|[^a-z])(seg|segment|chunk|frag|fragment|init)[-_]?\d*\.(mp4|m4v|webm)$/i;
 const RANGE_PARAMS = ["range", "bytestart", "byteend", "rn", "rbuf", "bytes"];
@@ -55,13 +74,7 @@ export function parseContentRange(value) {
  */
 export function classify({ url, mime = "", size = null, resourceType = "", status = 200 }) {
   if (!isHttp(url) || (status && (status < 200 || status >= 300))) return null;
-  let host = "";
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    return null;
-  }
-  if (CHUNK_HOSTS.test(host)) return null;
+  if (isPlayerChunk(url) || !URL.canParse(url)) return null;
   const m = String(mime).split(";")[0].trim().toLowerCase();
   const ext = extOf(url);
   if (SEGMENT_EXT.has(ext) || SEGMENT_MIME.test(m)) return null;

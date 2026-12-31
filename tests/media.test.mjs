@@ -226,3 +226,16 @@ test("what the saved file is: words and the default format follow the site", asy
   assert.equal(siteFormat({ heights: [{ h: 720, kinds: { video: "original", mkv: "original" } }] }), "video"); // a tie goes to MP4
   assert.equal(siteFormat(null), "video");
 });
+
+test("player stream pieces are never videos, whatever host serves them", () => {
+  assert.equal(m.isPlayerChunk("https://rr3---sn-x.googlevideo.com/videoplayback?expire=1"), true);
+  assert.equal(m.isPlayerChunk("https://cdn.example.net/videoplayback?id=1"), true);
+  assert.equal(m.isPlayerChunk("https://a.com/my-videoplayback-notes.mp4"), false);
+  assert.equal(c({ url: "https://cdn.example.net/videoplayback?id=1", mime: "video/mp4", size: 5e5 }), null);
+});
+
+test("a Studio edit page maps to the public watch address", () => {
+  assert.equal(m.studioWatchUrl("https://studio.youtube.com/video/IcM6-y1itog/edit"), "https://www.youtube.com/watch?v=IcM6-y1itog");
+  assert.equal(m.studioWatchUrl("https://www.youtube.com/watch?v=IcM6-y1itog"), null);
+  assert.equal(m.studioWatchUrl("https://studio.youtube.com.evil.net/video/IcM6-y1itog/edit"), null);
+});

@@ -2,6 +2,13 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.4.3
+
+- A piece of a site's own player stream (the "videoplayback" address, seen on YouTube Studio) is never listed as a video any more. It always answered "403", and the real video was the card next to it. The check is now one shared rule (`isPlayerChunk`) for the network watcher and for video tags, so the same junk cannot come in by a second door. When a video tag only offers such a piece, the page itself is offered to the helper instead.
+- A YouTube Studio page (`studio.youtube.com/video/ID/edit`) now offers the public watch address of that video.
+- The "Save as" list has a first entry, "Default · MP4" (or whatever the default is). It follows your Settings choice, and "Same as the website" is worked out per video. Picking a format by hand still works; picking Default again goes back to following it.
+- MP4 and MKV were already listed at every quality, each row marked original, repacked or converted. Nothing is hidden.
+
 ## 0.4.2
 
 - "Same as the website" is now chosen for the whole video, not for the quality on screen. It picks the format that needs the fewest conversions across every quality in the list, so a video such as a 4K YouTube one (H.264 only up to 1080p) starts as MKV, which is repacked at every quality, and not as MP4, which would show "converted" for 4K and 1440p and "original" for the rest. If you pick MP4 yourself, the list still shows the truth for each quality.
