@@ -167,6 +167,45 @@ class PlaylistAndFormatTests(unittest.TestCase):
         self.assertTrue(y.parse_progress("AVSP|10|NA|500|NA|NA")["est"])
         self.assertNotIn("est", y.parse_progress("AVSP|1000|4000|NA|250.5|12"))
 
+    def test_site_with_its_own_mkv_is_not_converted(self):
+        fmts = [{"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 1000, "ext": "mkv"},
+                {"vcodec": "avc1.64", "acodec": "none", "height": 720, "filesize": 900, "ext": "mp4"},
+                {"vcodec": "none", "acodec": "mp4a", "filesize": 100}]
+        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
+        self.assertTrue(h["nativeMkv"])
+        self.assertFalse(h["convMkv"])
+        self.assertEqual(h["sizes"]["mkv"], 1100)  # its own size, no halving guess
+        self.assertFalse(h["convMp4"])             # H.264 exists for MP4
+
+    def test_mp4_from_a_site_without_h264_is_marked_converted_and_bigger(self):
+        fmts = [{"vcodec": "vp09.00", "acodec": "none", "height": 1080, "filesize": 1000, "ext": "webm"}, {"vcodec": "none", "acodec": "opus", "filesize": 100}]
+        h = y.summarize_info({"title": "t", "duration": 10, "formats": fmts})["heights"][0]
+        self.assertTrue(h["convMp4"])
+        self.assertEqual(h["dl"]["video"], 1100)           # what comes down
+        self.assertEqual(h["sizes"]["video"], 1650)        # what is saved: a guess
+        self.assertTrue(h["est"])
+        self.assertFalse(h["convMkv"] and h["nativeMkv"])
+
+    def test_native_mkv_is_asked_for_first(self):
+        self.assertTrue(y.format_selector("mkv", 720, True).startswith("bv*[ext=mkv][height<=720]+ba/b[ext=mkv]"))
+        self.assertEqual(y.format_selector("mkv", 720), y.format_selector("video", 720))
+
+    def test_cookies_only_for_youtube_and_only_when_on(self):
+        yt, other = "https://www.youtube.com/watch?v=x", "https://vimeo.com/1"
+        self.assertEqual(y.cookie_args(yt, False), [])
+        self.assertEqual(y.cookie_args(yt, True), ["--cookies-from-browser", "chrome"])
+        self.assertEqual(y.cookie_args("https://youtu.be/x", True), ["--cookies-from-browser", "chrome"])
+        self.assertEqual(y.cookie_args(other, True), [])
+        self.assertEqual(y.cookie_args("https://notyoutube.com/x", True), [])
+        self.assertEqual(y.cookie_args("https://youtube.com.evil.net/x", True), [])
+        self.assertNotIn("--cookies-from-browser", y.probe_cmd("y", yt, None))
+        self.assertIn("--cookies-from-browser", y.probe_cmd("y", yt, None, True))
+        cmd = y.download_cmd("y", yt, mode="video", height=720, out_dir="/d", tmp_dir="/t", base="b", done_file="/t/d", cookies=True)
+        self.assertLess(cmd.index("--cookies-from-browser"), cmd.index("--"))
+
+    def test_keychain_trouble_is_its_own_message(self):
+        self.assertEqual(y.classify_error("ERROR: could not find chrome cookies database")[0], "cookies")
+
     def test_empty_playlist_page_is_not_a_playlist(self):
         self.assertEqual(y.summarize_info({"_type": "playlist", "title": "recommended", "entries": []}), {"error": "unsupported"})
 

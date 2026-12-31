@@ -13,7 +13,7 @@ export function itemsFrom(list) {
 
 export function newJob({ id, title, site, mode, height, url, referer, thumb, playlist = false, items = null, now = Date.now() }) {
   return { id, title, site, mode, height: height ?? null, url, referer: referer || null, thumb: thumb || null,
-    playlist: !!playlist, items: playlist ? itemsFrom(items) : null, expected: null, expectedDl: null, expectedDlEst: true, convert: false, totalEst: false, base: 0, cur: 0, curTotal: null, index: null, count: items?.length || null, item: null, finished: [],
+    playlist: !!playlist, items: playlist ? itemsFrom(items) : null, expected: null, expectedDl: null, expectedDlEst: true, convert: false, nativeMkv: false, totalEst: false, base: 0, cur: 0, curTotal: null, index: null, count: items?.length || null, item: null, finished: [],
     state: "queued", done: 0, total: null, speed: null, eta: null, path: null, name: null, size: null,
     error: null, createdAt: now };
 }

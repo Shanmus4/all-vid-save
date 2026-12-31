@@ -10,6 +10,7 @@ const BLOCKING = { drm: 1, login: 1, live: 1 };
 const DRM_TEXT = "This video is copy protected (DRM). All Vid Save cannot save it.";
 const FORMATS = [["video", "MP4"], ["mkv", "MKV"], ["mp3", "MP3"], ["m4a", "M4A"]];
 const VIDEO_MODES = ["video", "mkv"];
+const isYouTube = (u) => /^https?:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be)\//i.test(u || "");
 
 // Look up details two at a time so a page with many videos does not start many programs at once.
 // A card that was removed before its turn comes up is skipped, so a page that changes fast does not queue dead work.
@@ -23,13 +24,16 @@ const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.
 const SAVING_LABEL = { queued: "Waiting", running: "Saving", converting: "Converting", paused: "Paused" };
 
 // Size of what will be saved, for the chosen format and quality. A leading "~" marks a guess from bitrate and length.
+// "converted" when what is saved is not the file the site serves (MKV from an H.264 site, MP4 from a VP9 or AV1 site).
+const isConverted = (q, mode) => (mode === "mkv" ? q?.convMkv : mode === "video" ? q?.convMp4 : false);
+
 function sizeFor({ card, info, mode, height }) {
   if (info?.playlist) return "";
   const video = VIDEO_MODES.includes(mode);
   if (video) {
     const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
     const n = q?.sizes?.[mode] ?? q?.size ?? card.size;
-    const conv = mode === "mkv" && q?.convMkv ? " · converted" : ""; // not an MKV from the site: made from its MP4-style video
+    const conv = isConverted(q, mode) ? " · converted" : "";
     return n ? ((mode === "mkv" ? q?.estMkv : q?.est) ? "~" : "") + formatBytes(n) + conv : "";
   }
   const n = info?.audio_sizes?.[mode];
@@ -141,8 +145,9 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     }));
     if (err && !BLOCKING[err.code]) {
       const retry = button("Check again", { cls: "link", onclick: () => { state.err = null; draw(); startProbe(true); } });
-      const calm = err.code === "botcheck"; // a robot check is not the video's fault: say so, and keep Save available
-      controls.append(h("p", { class: calm ? "meta note" : "meta err note" }, calm ? `${err.message} ` : `Could not read the details (${err.message}) `, retry));
+      const calm = err.code === "botcheck" || err.code === "cookies"; // a robot check is not the video's fault: say so, and keep Save available
+      const ytHint = err.code === "botcheck" && isYouTube(state.card.url) && !settings.ytCookies ? "For YouTube you can turn on \"Use my Chrome sign-in for YouTube\" in Settings. " : "";
+      controls.append(h("p", { class: calm ? "meta note" : "meta err note" }, calm ? `${err.message} ${ytHint}` : `Could not read the details (${err.message}) `, retry));
     }
   }
 
@@ -153,7 +158,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     return dropdown({ cls: "quality", label: "Quality", value: state.height,
       options: hs.map((q) => {
         const n = q.sizes?.[state.mode] ?? q.size;
-        return { value: q.h, label: q.h + "p", hint: n ? ((state.mode === "mkv" ? q.estMkv : q.est) ? "~" : "") + formatBytes(n) : "" };
+        return { value: q.h, label: q.h + "p", hint: n ? ((state.mode === "mkv" ? q.estMkv : q.est) ? "~" : "") + formatBytes(n) + (isConverted(q, state.mode) ? "\nconverted" : "") : "" };
       }),
       onChange: (v) => { state.height = Number(v); draw(); } }).el;
   }

@@ -26,7 +26,7 @@ const infos = {
   d2: { title: "master", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
   d3: { title: "manifest", duration: 384, has_video: true, has_audio: true, heights: [{ h: 720, size: null }] },
   d4: { title: "clip", duration: 384, has_video: true, has_audio: true, heights: [] },
-  c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, audio_sizes: { m4a: 9e6, mp3: 18e6 }, heights: [{ h: 2160, size: 900e6, sizes: { video: 900e6, mkv: 610e6 } }, { h: 1080, size: 210e6, sizes: { video: 210e6, mkv: 150e6 } }, { h: 720, size: 110e6, sizes: { video: 110e6, mkv: 80e6 }, est: true, estMkv: true }, { h: 480, size: 55e6, sizes: { video: 55e6, mkv: 41e6 } }] },
+  c1: { title: "Big Buck Bunny", duration: 596, thumbnail: null, has_video: true, has_audio: true, audio_sizes: { m4a: 9e6, mp3: 18e6 }, heights: [{ h: 2160, size: 900e6, sizes: { video: 900e6, mkv: 610e6 } }, { h: 1080, size: 210e6, sizes: { video: 210e6, mkv: 150e6 } }, { h: 720, size: 110e6, sizes: { video: 165e6, mkv: 80e6 }, est: true, estMkv: true, convMp4: true, convMkv: true }, { h: 480, size: 55e6, sizes: { video: 55e6, mkv: 55e6 }, nativeMkv: true }] },
   c2: { title: "clip", duration: 42, has_video: true, has_audio: true, heights: [] },
   k1: { title: "Hover me (sample clip)", duration: 20, has_video: true, has_audio: true, heights: [] },
   c4: { title: "podcast", duration: 300, has_video: false, has_audio: true, heights: [] },
@@ -35,7 +35,7 @@ const q = new URLSearchParams(location.search);
 const scenario = q.get("s") || "normal";
 let jobs = scenario === "jobs" ? [
   { id: "j1", title: "Big Buck Bunny", mode: "video", height: 1080, state: "running", done: 84e6, total: 210e6, speed: 3.2e6, eta: 40, createdAt: 5 },
-  { id: "j2", title: "Merging parts", mode: "video", height: 720, state: "converting", done: 1, total: 1, createdAt: 4 },
+  { id: "j2", title: "Merging parts", mode: "video", height: 720, state: "converting", convert: true, done: 1, total: 1, createdAt: 4 },
   { id: "j3", title: "Podcast episode", mode: "mp3", height: null, state: "done", size: 5100000, path: "/x/a.mp3", name: "a.mp3", createdAt: 3 },
   { id: "j4", title: "Secret show", mode: "video", height: 720, state: "error", error: { code: "drm", message: "This video is copy protected (DRM). All Vid Save cannot save it." }, createdAt: 2 },
   { id: "j5", title: "Unknown size", mode: "video", height: null, state: "running", done: 3e6, total: null, createdAt: 1 },
@@ -74,6 +74,6 @@ const handlers = {
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.3.2" }) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.4.0" }) },
   tabs: { query: async () => [{ id: 1 }] },
 };

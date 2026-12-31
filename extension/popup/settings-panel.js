@@ -43,8 +43,9 @@ export async function renderSettings(root, settings, { onChange }) {
       h("div", { class: "field" }, h("label", { for: "set-quality", text: "Default quality" }), select("set-quality", QUALITY, s.quality, "quality", true, "Default quality")),
       h("div", { class: "field" }, h("label", { for: "set-format", text: "Default format" }), select("set-format", FORMAT, s.format, "format", false, "Default format")),
       check("set-site", "A folder for each site", "Puts videos in a sub folder named after the site.", "bySite"),
-      check("set-badge", "Show a number on the toolbar icon", "Counts the videos found on the open page.", "badge")),
-    h("div", { class: "card", style: "margin-top:12px" },
+      check("set-badge", "Show a number on the toolbar icon", "Counts the videos found on the open page.", "badge"),
+      check("set-yt", "Use my Chrome sign-in for YouTube", "Off by default. YouTube sometimes asks this Mac to prove it is not a robot. With this on, YouTube addresses (and no other site) use the YouTube sign-in already in your Chrome, so that check passes. Your sign-in never leaves this Mac. macOS may ask once to allow it.", "ytCookies")),
+    h("div", { class: "card stacked" },
       h("div", { class: "field" }, h("span", { class: "lbl", text: "Helper program" }), status),
       h("div", { class: "field" }, h("span", { class: "lbl", text: "What this extension can do" }),
         h("p", { class: "hint-text", text: "It reads the web addresses of video the page loads, only to list them here. It saves a video only when you press Save. Public videos only: copy protected, login or paid videos are refused." }))),
@@ -54,7 +55,7 @@ export async function renderSettings(root, settings, { onChange }) {
 function aboutCard() {
   const v = chrome.runtime.getManifest().version;
   const link = (label, href) => h("a", { class: "btn small ghost", href, target: "_blank", rel: "noopener noreferrer" }, label, icon("external"));
-  return h("div", { class: "card about", style: "margin-top:12px" },
+  return h("div", { class: "card about stacked" },
     h("h3", { text: ABOUT.name }),
     h("p", { class: "ver", text: `Version ${v} · by ${ABOUT.author} · ${ABOUT.license}` }),
     h("div", { class: "links" }, link("GitHub", ABOUT.repo), link("Report a problem", ABOUT.repo + "/issues")));

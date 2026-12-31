@@ -2,6 +2,12 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.4.0
+
+- MKV and MP4 now follow what the site really serves. A site's own MKV is saved as it is. With no MKV, an H.264 video is converted to the smaller HEVC. For MP4, a site with no H.264 video is converted to H.264 and AAC so it plays everywhere (the file gets bigger, and the size shown is a guess marked "~"). Where a conversion happens the card says "converted", the Downloads line says "(converted)", and the step after the download says "Converting to MP4" or "Converting to MKV".
+- New Settings switch, off by default: "Use my Chrome sign-in for YouTube". For YouTube addresses only, yt-dlp uses the YouTube sign-in already in Chrome, which passes YouTube's robot check. macOS may ask once to allow it. If that fails the card says so.
+- The robot check note on a card now points to this switch for YouTube.
+
 ## 0.3.2
 
 - The "of" figure under a download bar no longer changes while it runs. A video comes down as picture then sound, and a site's total is often a guess that moves; the popup now adds the streams together and keeps one total.

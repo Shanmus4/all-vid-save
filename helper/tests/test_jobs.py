@@ -204,7 +204,7 @@ class ShrinkTests(unittest.TestCase):
     def test_h264_becomes_smaller_hevc(self):
         clip = self._clip("a.mkv", "libx264")
         before = clip.stat().st_size
-        self.assertEqual(self.jobs._shrink("s1", jobs_mod._Unit(), clip, self.dir), "ok")
+        self.assertEqual(self.jobs._recode("s1", jobs_mod._Unit(), clip, self.dir, "mkv"), "ok")
         self.assertEqual(self._codec(clip), "hevc")
         self.assertLess(clip.stat().st_size, before)
         self.assertEqual([p.name for p in self.dir.iterdir()], ["a.mkv"], "no temp file may be left")
@@ -212,7 +212,30 @@ class ShrinkTests(unittest.TestCase):
     def test_other_codecs_are_left_alone(self):
         clip = self._clip("b.mkv", "mpeg2video")
         before = clip.read_bytes()
-        self.jobs._shrink("s2", jobs_mod._Unit(), clip, self.dir)
+        self.jobs._recode("s2", jobs_mod._Unit(), clip, self.dir, "mkv")
+        self.assertEqual(clip.read_bytes(), before)
+
+    def test_mp4_from_vp9_becomes_h264_with_aac(self):
+        import subprocess
+        src = self.dir / "v.mp4"
+        subprocess.run([self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=2",
+                        "-f", "lavfi", "-i", "sine=duration=2", "-c:v", "libvpx-vp9", "-c:a", "libopus", "-f", "matroska", str(src)], check=True)
+        self.assertEqual(self.jobs._recode("m1", jobs_mod._Unit(), src, self.dir, "video"), "ok")
+        self.assertEqual(self._codec(src), "h264")
+        r = subprocess.run([self.ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "default=nw=1:nk=1", str(src)], capture_output=True)
+        self.assertEqual(r.stdout.decode().strip(), "aac")
+        self.assertEqual([p.name for p in self.dir.iterdir()], ["v.mp4"], "no temp file may be left")
+
+    def test_mp4_that_is_already_h264_is_untouched(self):
+        clip = self._clip("c.mp4", "libx264")
+        before = clip.read_bytes()
+        self.jobs._recode("m2", jobs_mod._Unit(), clip, self.dir, "video")
+        self.assertEqual(clip.read_bytes(), before)
+
+    def test_a_native_hevc_mkv_is_untouched(self):
+        clip = self._clip("d.mkv", "libx265")
+        before = clip.read_bytes()
+        self.jobs._recode("m3", jobs_mod._Unit(), clip, self.dir, "mkv")
         self.assertEqual(clip.read_bytes(), before)
 
 

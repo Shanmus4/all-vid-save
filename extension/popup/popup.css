@@ -154,7 +154,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s4) va
 .dd-check { flex: none; width: 22px; height: 22px; display: grid; place-items: center; }
 .dd-check svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .dd-label { flex: 1; }
-.dd-hint { color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dd-hint { color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre; text-align: right; line-height: 1.25; margin-left: auto; }
 .field .dd { width: 100%; }
 .skeleton { height: 36px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--field), var(--shine), var(--field)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .note { flex-basis: 100%; margin: 0; }
@@ -271,6 +271,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s4) va
 }
 
 /* ---- About ----------------------------------------------------------------------------------- */
+.stacked { margin-top: var(--s3); }
 .about { display: flex; flex-direction: column; gap: var(--s1); }
 .about h3 { font-size: 17px; font-weight: 800; }
 .about .ver { color: var(--muted); font-size: 12px; }

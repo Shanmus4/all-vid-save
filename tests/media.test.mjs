@@ -121,13 +121,15 @@ test("formatters", () => {
 
 test("settings are cleaned", () => {
   assert.deepEqual(cleanSettings(null), DEFAULTS);
-  const s = cleanSettings({ folder: " ../..//My:Vids ", quality: 999, format: "exe", bySite: "yes", badge: false });
+  const s = cleanSettings({ folder: " ../..//My:Vids ", quality: 999, format: "exe", bySite: "yes", badge: false, ytCookies: true });
   assert.equal(s.folder, "My Vids");
   assert.ok(!/[\/\\:]/.test(s.folder) && !s.folder.startsWith("."));
   assert.equal(s.quality, 1080);
   assert.equal(s.format, "video");
   assert.equal(s.bySite, true);
   assert.equal(s.badge, false);
+  assert.equal(s.ytCookies, true);
+  assert.equal(cleanSettings({ ytCookies: "yes" }).ytCookies, false); // off unless it is a real true
   assert.equal(cleanSettings({ folder: "///" }).folder, "AllVidSave");
 });
 

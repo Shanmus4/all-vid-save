@@ -15,7 +15,10 @@ chrome.tabs.onRemoved.addListener((tabId) => dropTab(tabId));
 // A tab swapped for another (pre-rendered pages): the old tab's list must not live on.
 chrome.tabs.onReplaced.addListener((added, removed) => dropTab(removed));
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.settings) refreshBadges();
+  if (area === "local" && changes.settings) {
+    refreshBadges();
+    if (changes.settings.oldValue?.ytCookies !== changes.settings.newValue?.ytCookies) probeCache.clear(); // the lookups may now succeed (or no longer should)
+  }
 });
 
 async function refreshBadges() {
@@ -68,7 +71,8 @@ async function cachedProbe(url, referer) {
   const hit = cacheGet(url);
   if (hit) { if (hit.error) throw hit.error; return hit.info; }
   if (probing.has(url)) return probing.get(url);
-  const p = probe(url, referer)
+  const { ytCookies } = await loadSettings();
+  const p = probe(url, referer, ytCookies)
     .then((info) => { cachePut(url, { info }); return info; },
       (error) => { cachePut(url, { error, until: Date.now() + FAIL_CACHE_MS }); throw error; })
     .finally(() => probing.delete(url));

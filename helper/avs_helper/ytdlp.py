@@ -1,7 +1,8 @@
 """Build yt-dlp commands and read what it says. Pure functions, easy to test.
 
 Safety: arguments are always a list (never a shell), `--` comes before the address,
-the user's own yt-dlp config is ignored, no cookies, and no `--exec`.
+the user's own yt-dlp config is ignored, no `--exec`, and no cookies unless the owner switched on the YouTube
+sign-in option (then only for YouTube addresses, see `cookie_args`).
 """
 import re
 
@@ -19,22 +20,37 @@ BASE_ARGS = [
 ]
 
 
-def probe_cmd(ytdlp, url, referer=None):
+_YOUTUBE_HOST = re.compile(r"^(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$")
+
+
+def cookie_args(url, enabled=False):
+    """Chrome's sign-in for YouTube only, and only when the owner switched it on. YouTube asks some Macs to prove
+    they are not a robot; a signed in browser answers that. Any other site never gets this."""
+    if not enabled:
+        return []
+    host = (re.match(r"https?://([^/:?#]+)", url or "", re.I) or [None, ""])[1].lower().rstrip(".")
+    return ["--cookies-from-browser", "chrome"] if _YOUTUBE_HOST.match(host) else []
+
+
+def probe_cmd(ytdlp, url, referer=None, cookies=False):
     # --flat-playlist: a playlist address answers fast with titles only; a single video is unaffected.
-    cmd = [ytdlp] + BASE_ARGS + ["-J", "--skip-download", "--flat-playlist", "--playlist-end", "500"]
+    cmd = [ytdlp] + BASE_ARGS + ["-J", "--skip-download", "--flat-playlist", "--playlist-end", "500"] + cookie_args(url, cookies)
     if referer:
         cmd += ["--referer", referer]
     return cmd + ["--", url]
 
 
-def format_selector(mode, height):
+def format_selector(mode, height, native_mkv=False):
     if mode in AUDIO_MODES:
         return "bestaudio/best"
     cap = "[height<=%d]" % height if height else ""
-    return "bv*%s+ba/b%s/bv*+ba/b" % (cap, cap)
+    base = "bv*%s+ba/b%s/bv*+ba/b" % (cap, cap)
+    if mode == "mkv" and native_mkv:  # the site has its own MKV: take that one as it is, fall back to the best stream
+        return "bv*[ext=mkv]%s+ba/b[ext=mkv]%s/%s" % (cap, cap, base)
+    return base
 
 
-def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file, referer=None, playlist=False):
+def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file, referer=None, playlist=False, cookies=False, native_mkv=False):
     """base is the file name without extension. For a playlist it is the folder name; files inside are numbered."""
     safe = base.replace("%", "%%")
     out_tpl = safe + "/%(playlist_index)03d - %(title).120B.%(ext)s" if playlist else safe + ".%(ext)s"
@@ -42,7 +58,7 @@ def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file,
         "--newline", "--match-filters", "!is_live",
         "-P", "home:" + str(out_dir), "-P", "temp:" + str(tmp_dir),
         "-o", out_tpl,
-        "-f", format_selector(mode, height),
+        "-f", format_selector(mode, height, native_mkv),
         "--progress-template",
         "download:%s|%%(progress.downloaded_bytes)s|%%(progress.total_bytes)s|"
         "%%(progress.total_bytes_estimate)s|%%(progress.speed)s|%%(progress.eta)s|"
@@ -60,6 +76,7 @@ def download_cmd(ytdlp, url, *, mode, height, out_dir, tmp_dir, base, done_file,
         cmd += ["-S", "res", "--remux-video", "mkv", "--merge-output-format", "mkv"]
     else:
         cmd += ["-x", "--audio-format", mode, "--audio-quality", "0"]
+    cmd += cookie_args(url, cookies)
     if referer:
         cmd += ["--referer", referer]
     return cmd + ["--", url]
@@ -163,6 +180,7 @@ def is_drm_site(url):
 
 
 SHRINK_CODECS = ("h264", "avc1", "mpeg4", "mp4v")  # MKV re-encodes these to HEVC; VP9, AV1 and HEVC are kept as they are
+MP4_GROW_GUESS = 1.5  # VP9 or AV1 turned into H.264 for MP4 comes out about this much bigger; a guess, shown with "~"
 SHRINK_GUESS = 0.5  # a typical HEVC result is about half of H.264; measured 0.34 on one cartoon clip, so this is cautious
 
 
@@ -224,16 +242,26 @@ def summarize_info(info):
     duration = info.get("duration") if isinstance(info.get("duration"), (int, float)) else None
     heights = []
     for h in sorted(by_height, reverse=True)[:30]:
-        # MP4 mode prefers H.264 (plays everywhere); MKV mode takes the site's best codec, often AV1 or VP9, which is smaller.
-        mp4, e1 = _size_of(_best(by_height[h], _MP4_CODECS), audio_size, duration)
-        pick = _best(by_height[h], _MKV_CODECS)
+        # MP4 mode prefers H.264 (plays everywhere); MKV mode takes the site's own MKV if it has one, else its best codec.
+        pool = by_height[h]
+        mp4_pick = _best(pool, _MP4_CODECS)
+        mp4, e1 = _size_of(mp4_pick, audio_size, duration)
+        own_mkv = [f for f in pool if str(f.get("ext") or "").lower() == "mkv"]
+        native = bool(own_mkv)
+        pick = _best(own_mkv, _MKV_CODECS) if native else _best(pool, _MKV_CODECS)
         mkv, e2 = _size_of(pick, audio_size, duration)
-        dl_est = e2
-        dl_mkv = mkv  # what is downloaded before any conversion: this is the number the progress line counts towards
-        if mkv and _is_plain_h264(pick):  # MKV will be converted to HEVC: roughly half the size
+        dl_mkv, dl_est = mkv, e2  # what comes down before any conversion: the progress line counts towards this
+        if mkv and not native and _is_plain_h264(pick):  # no MKV on the site: it is converted to HEVC, roughly half the size
             mkv, e2 = int(mkv * SHRINK_GUESS), True
-        heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "dl": {"video": mp4, "mkv": dl_mkv}, "dlEst": {"video": bool(mp4 and e1), "mkv": bool(dl_mkv and dl_est)}, "est": bool(mp4 and e1), "estMkv": bool(mkv and e2),
-                        "convMkv": bool(mkv and _is_plain_h264(pick))})
+        # "converted" = what is saved is not the file the site serves (other container, or other codec)
+        conv_mp4 = bool(mp4_pick) and not _is_plain_h264(mp4_pick)  # no H.264 stream at this height: it is re-encoded for MP4
+        dl_mp4, dl_mp4_est = mp4, e1
+        if mp4 and conv_mp4:
+            mp4, e1 = int(mp4 * MP4_GROW_GUESS), True
+        heights.append({"h": h, "size": mp4 or mkv, "sizes": {"video": mp4, "mkv": mkv}, "dl": {"video": dl_mp4, "mkv": dl_mkv},
+                        "dlEst": {"video": bool(dl_mp4 and dl_mp4_est), "mkv": bool(dl_mkv and dl_est)}, "est": bool(mp4 and e1), "estMkv": bool(mkv and e2),
+                        "nativeMkv": native, "convMkv": bool(mkv) and not native and _is_plain_h264(pick),
+                        "convMp4": bool(mp4) and conv_mp4})
     # a rough size for sound only: the best sound stream as it is, or about 245 kbit/s for MP3 (quality 0)
     audio_sizes = {"m4a": audio_size or None, "mp3": int(duration * 245000 / 8) if duration else None}
     return {
@@ -254,6 +282,8 @@ def summarize_info(info):
 
 
 _ERRORS = (
+    (r"cookies database|failed to decrypt|could not (find|read|decrypt).{0,40}cookie|keyring|keychain", "cookies",
+     "Could not read your Chrome sign-in for YouTube. Allow the Keychain question when it appears, or turn the option off in Settings."),
     (r"drm", "drm", "This video is copy protected (DRM). All Vid Save cannot save it."),
     # Checked before "login": the site is asking this Mac to prove it is not a bot. The video itself may be public.
     (r"not a bot|captcha|unusual traffic|too many requests|http error 429", "botcheck",

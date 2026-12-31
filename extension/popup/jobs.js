@@ -13,7 +13,7 @@ function modeText(j) {
   const kind = j.mode === "video" ? "MP4" : j.mode.toUpperCase();
   const isVideo = j.mode === "video" || j.mode === "mkv";
   const label = isVideo ? [kind, j.height ? j.height + "p" : ""].filter(Boolean).join(" ") : kind;
-  return j.convert && j.state !== "done" ? label + " (converted)" : label; // the site has no MKV of its own: it is converted after the download
+  return j.convert ? label + " (converted)" : label; // the site does not serve this format: it is converted after the download, and says so for good
 }
 
 const videos = (n) => `${n} video${n === 1 ? "" : "s"}`;
@@ -40,7 +40,7 @@ function figures(j) {
   if (j.state === "running" || j.state === "converting") {
     const total = j.total || j.expected;
     const left = total ? `${formatBytes(j.done)} of ${j.total && !j.totalEst ? "" : "~"}${formatBytes(total)}` : j.done ? formatBytes(j.done) : "";
-    return [j.state === "converting" ? (j.convert ? "Converting to MKV" : "Finishing the file") : left, j.state === "running" ? [formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") : ""];
+    return [j.state === "converting" ? (j.convert ? `Converting to ${j.mode === "mkv" ? "MKV" : "MP4"}` : "Finishing the file") : left, j.state === "running" ? [formatSpeed(j.speed), formatEta(j.eta)].filter(Boolean).join(" · ") : ""];
   }
   if (j.state === "queued") return [j.expected ? `About ${formatBytes(j.expected)}` : "", ""];
   return ["", ""];

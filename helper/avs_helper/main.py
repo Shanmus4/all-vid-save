@@ -40,7 +40,7 @@ def handle(msg, send, jobs):
                   "downloads": str(validate.downloads_root())})
         elif kind == "probe":
             jobs.probe(req_id, validate.validate_url(msg.get("url")),
-                       validate.validate_optional_url(msg.get("referer")))
+                       validate.validate_optional_url(msg.get("referer")), msg.get("cookies") is True)
         elif kind == "preview":
             url, referer = validate.validate_url(msg.get("url")), validate.validate_optional_url(msg.get("referer"))
             if not _PREVIEW_SLOT.acquire(blocking=False):  # one clip at a time; the popup just tries later
@@ -63,7 +63,7 @@ def handle(msg, send, jobs):
                     str(msg.get("folder") or validate.DEFAULT_FOLDER)[:100],
                     str(msg.get("site") or "")[:100] if msg.get("bySite") else None,
                     msg.get("playlist") is True)
-            jobs.download(*args, items=_items(msg.get("items")))
+            jobs.download(*args, items=_items(msg.get("items")), cookies=msg.get("cookies") is True, native_mkv=msg.get("nativeMkv") is True)
         elif kind == "pause":
             jobs.pause(validate.validate_job_id(msg.get("id")))
         elif kind == "resume":

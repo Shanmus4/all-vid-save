@@ -49,7 +49,7 @@ class Jobs:
         self._slots = threading.Semaphore(MAX_PARALLEL)
 
     # ---- probe -------------------------------------------------------
-    def probe(self, req_id, url, referer):
+    def probe(self, req_id, url, referer, cookies=False):
         if ytdlp.is_drm_site(url):
             return self._send({"id": req_id, "type": "error", "code": "drm",
                                "message": "This site locks its videos (DRM). All Vid Save cannot save them."})
@@ -58,7 +58,7 @@ class Jobs:
             return self._send({"id": req_id, "type": "error", "code": "no_ytdlp",
                                "message": "yt-dlp was not found on this Mac."})
         try:
-            out = subprocess.run(ytdlp.probe_cmd(exe, url, referer), capture_output=True,
+            out = subprocess.run(ytdlp.probe_cmd(exe, url, referer, cookies), capture_output=True,
                                  timeout=PROBE_TIMEOUT, env=tools.tool_env(), stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             return self._send({"id": req_id, "type": "error", "code": "network",
@@ -78,7 +78,7 @@ class Jobs:
         self._send({"id": req_id, "type": "info", "info": summary})
 
     # ---- download ----------------------------------------------------
-    def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False, items=None):
+    def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False, items=None, cookies=False, native_mkv=False):
         """items (playlist only): [(number, title, address)]. With items each video is its own download, so it can be
         paused or skipped alone. Without them the whole playlist runs as one yt-dlp process."""
         if ytdlp.is_drm_site(url):
@@ -106,12 +106,12 @@ class Jobs:
                 self._reserved.add(base)
             tmp = Path(tempfile.mkdtemp(prefix=".avs-", dir=out_dir))
             if playlist and items:
-                self._run_items(job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer)
+                self._run_items(job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer, cookies)
                 return
             done_file = tmp / "done.txt"
             cmd = ytdlp.download_cmd(exe, url, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
-                                     base=base, done_file=done_file, referer=referer, playlist=playlist)
-            ok = self._run(job_id, unit, cmd, done_file, playlist, mode, tmp)
+                                     base=base, done_file=done_file, referer=referer, playlist=playlist, cookies=cookies, native_mkv=native_mkv)
+            ok = self._run(job_id, unit, cmd, done_file, playlist, mode, tmp, keep=(mode == "mkv" and native_mkv))
             if not ok and not playlist:  # a stopped playlist keeps the items it finished
                 self._remove_leftovers(out_dir, base)
         except validate.InvalidInput as exc:
@@ -144,7 +144,7 @@ class Jobs:
                 self._send(dict(p, **(extra or {}), id=job_id, type="progress"))
         return send
 
-    def _run(self, job_id, unit, cmd, done_file, playlist=False, mode="video", tmp=None):
+    def _run(self, job_id, unit, cmd, done_file, playlist=False, mode="video", tmp=None, keep=False):
         status, errs = self._supervise(job_id, unit, cmd, self._progress_sender(job_id))
         if status in ("cancelled", "skipped"):
             self._send({"id": job_id, "type": "cancelled"})
@@ -157,10 +157,10 @@ class Jobs:
         if not paths:
             self._fail(job_id, "failed", "The download finished but the file is missing.")
             return False
-        if mode == "mkv" and not playlist and tmp:
-            self._send({"id": job_id, "type": "progress", "phase": "convert"})
+        if mode in self.ENCODERS and not playlist and tmp and not keep:
+            say = lambda: self._send({"id": job_id, "type": "progress", "phase": "convert"})
             for p in paths:
-                if self._shrink(job_id, unit, p, tmp) == "cancelled":
+                if self._recode(job_id, unit, p, tmp, mode, say) == "cancelled":
                     self._send({"id": job_id, "type": "cancelled"})
                     return False
         first = paths[0]
@@ -172,7 +172,7 @@ class Jobs:
         return True
 
     # A playlist with known addresses: one video at a time, each its own process.
-    def _run_items(self, job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer):
+    def _run_items(self, job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer, cookies=False):
         with self._lock:
             state = self._lists[job_id] = {n: "queued" for n, _t, _u in items}
         count = len(items)
@@ -199,7 +199,7 @@ class Jobs:
             stem = "%s/%03d - %s" % (base, todo, validate.clean_name(titles[todo], "video")[:100])
             done_file = tmp / ("done-%d.txt" % todo)
             cmd = ytdlp.download_cmd(exe, address, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
-                                     base=stem, done_file=done_file, referer=referer, playlist=False)
+                                     base=stem, done_file=done_file, referer=referer, playlist=False, cookies=cookies)
             send = self._progress_sender(job_id, {"index": todo, "count": count, "item": titles[todo][:120]})
             status, errs = self._supervise(job_id, unit, cmd, send)
             if status == "cancelled":
@@ -209,11 +209,11 @@ class Jobs:
                 mark(todo, "skipped")
                 continue
             paths = self._final_paths(done_file) if status == "ok" else []
-            if paths and mode == "mkv":
-                self._send({"id": job_id, "type": "progress", "phase": "convert", "index": todo, "count": count, "item": titles[todo][:120]})
+            if paths and mode in self.ENCODERS:
+                say = lambda: self._send({"id": job_id, "type": "progress", "phase": "convert", "index": todo, "count": count, "item": titles[todo][:120]})
                 after = "ok"
                 for p in paths:
-                    after = self._shrink(job_id, unit, p, tmp)
+                    after = self._recode(job_id, unit, p, tmp, mode, say)
                     if after != "ok":
                         break
                 if after == "cancelled":
@@ -242,33 +242,74 @@ class Jobs:
         self._send({"id": job_id, "type": "done", "path": str(files[0]), "name": files[0].parent.name,
                     "size": sum(sizes.values()), "count": len(files)})
 
-    # MKV mode: a video the site only offers as H.264 is converted to HEVC, which is about a third to a half the size
-    # at the same look. VP9, AV1 and HEVC are kept as they are (converting them again would only lose quality).
-    # The Mac's own video chip does it first (fast); the software encoder is the fallback. If the result is not
-    # smaller, or anything fails, the original file stays. Returns "ok" | "cancelled" | "skipped".
-    ENCODERS = (("hevc_videotoolbox", "-q:v", "50"), ("libx265", "-crf", "27", "-preset", "veryfast", "-x265-params", "log-level=error"))
+    # Conversion after the download, only when the file is not already what the user chose:
+    #  MKV: a site's own MKV is kept untouched. Otherwise H.264 is re-encoded to HEVC (about half the size);
+    #       VP9, AV1 and HEVC are only re-wrapped by yt-dlp, never re-encoded.
+    #  MP4: H.264 with AAC or MP3 sound is kept. Anything else (VP9, AV1, opus sound) is re-encoded to H.264 and AAC,
+    #       so the file plays everywhere. That makes it bigger, and the popup says "converted".
+    # The Mac's own video chip does it first (fast); the software encoder is the fallback. If a result is not usable,
+    # or anything fails, the original file stays. Returns "ok" | "cancelled" | "skipped".
+    ENCODERS = {
+        "mkv": (("hevc_videotoolbox", "-q:v", "50"), ("libx265", "-crf", "27", "-preset", "veryfast", "-x265-params", "log-level=error")),
+        "video": (("h264_videotoolbox", "-q:v", "60"), ("libx264", "-crf", "23", "-preset", "veryfast")),
+    }
+    KEEP_VIDEO = {"mkv": ("hevc", "vp9", "av1"), "video": ("h264",)}  # codecs that need no re-encode (mkv: only H.264 is shrunk)
+    SHRINK_FROM = ("h264", "mpeg4")
+    KEEP_AUDIO = ("aac", "mp3")
 
-    def _shrink(self, job_id, unit, path, tmp):
-        ffmpeg, ffprobe = tools.find_tool("ffmpeg"), tools.find_tool("ffprobe")
-        if not ffmpeg or not ffprobe:
-            return "ok"
+    def _streams(self, ffprobe, path):
         try:
-            probe = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name",
-                                    "-of", "default=nw=1:nk=1", str(path)], capture_output=True, timeout=30, env=tools.tool_env(), stdin=subprocess.DEVNULL)
+            probe = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0", str(path)],
+                                   capture_output=True, timeout=30, env=tools.tool_env(), stdin=subprocess.DEVNULL)
         except (subprocess.TimeoutExpired, OSError):
+            return {}
+        out = {}
+        for line in probe.stdout.decode("utf-8", "replace").splitlines():
+            name, _, kind = line.strip().lower().partition(",")
+            if kind in ("video", "audio"):
+                out.setdefault(kind, name)
+        return out
+
+    def _recode(self, job_id, unit, path, tmp, mode, announce=None):
+        ffmpeg, ffprobe = tools.find_tool("ffmpeg"), tools.find_tool("ffprobe")
+        if not ffmpeg or not ffprobe or mode not in self.ENCODERS:
             return "ok"
-        if probe.stdout.decode("utf-8", "replace").strip().lower() not in ("h264", "mpeg4"):
+        have = self._streams(ffprobe, path)
+        video, audio = have.get("video"), have.get("audio")
+        if not video:
             return "ok"
+        if mode == "mkv":
+            if video not in self.SHRINK_FROM:
+                return "ok"
+            fix_video, fix_audio = True, False
+        else:
+            fix_video = video != "h264"
+            fix_audio = bool(audio) and audio not in self.KEEP_AUDIO
+            if not fix_video and not fix_audio:
+                return "ok"
+        if announce:
+            announce()
         before = self._size(path)
-        for enc, *opts in self.ENCODERS:
-            out = tmp / ("shrunk-%s.mkv" % uuid.uuid4().hex[:8])
-            cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", str(path),
-                   "-map", "0:v:0", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-c:v", enc] + opts + ["-tag:v", "hvc1", str(out)]
-            status, _errs = self._supervise(job_id, unit, cmd, lambda p: None)
+        suffix = ".mkv" if mode == "mkv" else ".mp4"
+        for enc, *opts in self.ENCODERS[mode]:
+            out = tmp / ("recoded-%s%s" % (uuid.uuid4().hex[:8], suffix))
+            cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", str(path), "-map", "0:v:0", "-map", "0:a?"]
+            if mode == "mkv":
+                cmd += ["-map", "0:s?"]
+            cmd += ["-c", "copy"]
+            if fix_video:
+                cmd += ["-c:v", enc] + opts + ["-tag:v", "hvc1" if mode == "mkv" else "avc1"]
+            if fix_audio:
+                cmd += ["-c:a", "aac", "-b:a", "160k"]
+            if mode == "video":
+                cmd += ["-movflags", "+faststart"]
+            status, _errs = self._supervise(job_id, unit, cmd + [str(out)], lambda p: None)
             if status in ("cancelled", "skipped"):
                 out.unlink(missing_ok=True)
                 return status
-            if status == "ok" and out.is_file() and 0 < self._size(out) < before:
+            size = self._size(out) if out.is_file() else 0
+            # a shrink must come out smaller; an MP4 fix is wanted even when it is bigger, it only has to exist
+            if status == "ok" and size > 0 and (mode != "mkv" or size < before):
                 try:
                     os.replace(out, path)
                 except OSError:

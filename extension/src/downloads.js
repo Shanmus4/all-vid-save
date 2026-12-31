@@ -53,6 +53,7 @@ function launch(job, settings) {
       url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined, playlist: job.playlist || undefined,
       title: job.title, folder: settings.folder, bySite: settings.bySite, site: job.site,
       items: job.items?.map(({ i, t, u }) => ({ i, t, u })),
+      cookies: settings.ytCookies || undefined, nativeMkv: job.nativeMkv || undefined,
     });
   } catch (e) {
     applyMessage(job, { type: "error", code: e.code || "no_helper", message: e.message });
@@ -76,7 +77,8 @@ export async function download({ item, mode, height, info, playlist, items }) {
   job.expected = (VIDEO_MODES.includes(mode) ? q?.sizes?.[mode] ?? q?.size : info?.audio_sizes?.[mode]) || null; // for the card while nothing has downloaded yet
   job.expectedDl = (!playlist && VIDEO_MODES.includes(mode) ? q?.dl?.[mode] : null) || null; // what is downloaded, before any conversion
   job.expectedDlEst = !!q?.dlEst?.[mode];
-  job.convert = mode === "mkv" && !!q?.convMkv;
+  job.convert = mode === "mkv" ? !!q?.convMkv : mode === "video" ? !!q?.convMp4 : false;
+  job.nativeMkv = mode === "mkv" && !!q?.nativeMkv; // the site has its own MKV: that file is saved as it is
   if (job.convert && job.expectedDl) job.expected = job.expectedDl; // while it downloads the card counts what is really coming down // the site has no MKV of its own: it is saved as MP4-style video and then converted
   jobs.unshift(job);
   launch(job, settings);
