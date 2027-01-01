@@ -26,38 +26,26 @@ Saving happens inside the extension, using a copy of ffmpeg that runs in the bro
 - Up to about 500 MB per video. A bigger one is refused with a clear message, and the optional helper below can save it.
 
 ### What needs the optional helper
-A helper program on your computer (yt-dlp and ffmpeg) is only needed for:
-- **YouTube** and other sites where the page hides the real video address behind a player.
-- Playlists (**Save all**).
-- Very large videos.
+Only these: **YouTube** and sites whose player hides the video, **playlists**, and videos over 500 MB. If a video needs it, its card says so.
 
-If a video needs it and it is not installed, the card says so. To add it, download the zip for your system from the same Releases page and double click its installer:
-- **Mac:** `all-vid-save-macos-<version>.zip`, then `Install on Mac.command` (right click, **Open**, if the Mac complains).
-- **Windows 10 or 11:** `all-vid-save-windows-<version>.zip`, then `Install on Windows.bat` and type `1` (it prints the extension folder at the end; if a blue "protected your PC" box appears: **More info**, then **Run anyway**).
+To add it, download the zip for your system from the same Releases page, unzip it and double click:
+- **Mac:** `Install on Mac.command` (if the Mac complains: right click, **Open**).
+- **Windows 10 or 11:** `Install on Windows.bat` (if a blue box says "protected your PC": **More info**, then **Run anyway**).
 
-The installer downloads yt-dlp, ffmpeg and deno from their official sites, checks each against its published checksum and keeps everything in your own user folder. It then tells Chrome where the helper is.
+It downloads yt-dlp, ffmpeg and deno from their official sites into your own user folder (no password, no administrator rights) and prints the extension folder at the end. Your videos always go to `Downloads/AllVidSave/` unless you picked another folder for the extension's own saves.
 
-| | Mac | Windows |
-|---|---|---|
-| Helper, tools, extension copy | `~/Library/Application Support/AllVidSave/` | `%LOCALAPPDATA%\AllVidSave\` |
-| Tells Chrome where the helper is | one file in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` | one registry entry under `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\` |
-| Your videos (both ways of saving) | `Downloads/AllVidSave/` | `Downloads\AllVidSave\` |
-
-**Remove the helper:** on the Mac, open Terminal, type `bash ` (with a space), drag `install/install_mac.sh` from the unzipped Mac folder into the window, type ` --remove` and press Return. On Windows, run `Install on Windows.bat` again and type `2`. Your saved videos stay.
-
-**Honest status:** the extension's saver is tested in a real Chrome with generated clips (plain MP4 and WebM, HLS with separate sound, encrypted HLS, DASH, and all four formats). The Mac helper installer is tested. The Windows helper and installer are covered by unit tests and a careful read, but have not run on a real Windows PC, so if something fails there please [open an issue](https://github.com/Shanmus4/all-vid-save/issues) with what it printed.
-
-### Update to a newer version (you already have it installed)
-**If you installed with the Windows or Mac installer** (the `.bat` or `.command` file):
-1. Download the newer zip for your system from the Releases page and unzip it anywhere.
-2. Run the installer again. On Windows type **3** (update only, quick). On Mac it just runs.
-3. The last screen prints the extension folder. In Chrome open `chrome://extensions` and press the round **reload arrow** on the All Vid Save card. If the card points at another folder, remove it and **Load unpacked** the folder the installer printed.
-
-**If you loaded the plain extension zip:**
-1. Download the new `all-vid-save-extension-<version>.zip` and unzip it **over the same folder** you loaded before (replace all files).
-2. Open `chrome://extensions` and press the reload arrow on the All Vid Save card.
+### Update
+- **With the helper installed:** download the newer zip and double click the same installer again. It only refreshes the extension and the helper (no big downloads), and the extension reloads itself within a few minutes. Nothing else to do.
+- **Without the helper:** unzip the new extension zip **over the same folder** (replace all files), then open `chrome://extensions` and press the round reload arrow on the All Vid Save card.
 
 Your settings stay either way.
+
+### Remove
+Double click `Remove from Mac.command` or `Remove from Windows.bat` (in the unzipped helper folder). Then remove the extension on `chrome://extensions`. Your saved videos stay.
+
+Where things live: helper and tools in `~/Library/Application Support/AllVidSave/` (Mac) or `%LOCALAPPDATA%\AllVidSave\` (Windows), plus one entry that tells Chrome where the helper is.
+
+**Honest status:** the extension's saver is tested in a real Chrome with generated clips. The Mac installer is tested. The Windows installer is covered by unit tests and a careful read but has not run on a real Windows PC, so if something fails there please [open an issue](https://github.com/Shanmus4/all-vid-save/issues) with what it printed.
 
 ### Other ways to install
 - **Chrome Web Store:** not published yet. A store copy leaves YouTube out, as the store requires.
@@ -92,14 +80,13 @@ Handy things:
 More detail on what works and what does not: [docs/work/T12-cases.md](docs/work/T12-cases.md).
 
 ## If something goes wrong
-- **"This video needs the optional helper program":** the video is on a site whose player hides its address (YouTube, for example). Install the helper as described above, then reload the extension on `chrome://extensions`. On Windows, make sure the unzipped folder was not deleted and that Chrome (not another Chromium browser) is the one you use.
+- **"This video needs the optional helper program":** the video is on a site whose player hides its address (YouTube, for example). Install the helper (see above), then reload the extension on `chrome://extensions`. Use Chrome itself, not another Chromium browser.
 - **"This video is too large for the built in converter":** the video is over about 500 MB. The optional helper can save it.
 - **"Helper is slow to start":** wait a few seconds and open the popup again.
 - **No videos found:** press play on the video, then press Reload in the popup.
 - **A site refuses ("403"):** reload the page, play the video once, and try again.
-- **After updating the helper:** download the newer zip and run its installer again so Chrome uses the new helper.
 - **Windows installer stops with a download error:** check your internet or company firewall (it needs github.com and python.org), then run it again. It is safe to repeat.
-- **To remove everything:** remove the extension on `chrome://extensions`, delete its unzipped folder, and remove the helper as described above if you installed it. Your saved videos stay in `Downloads/AllVidSave/`.
+- **To remove everything:** see **Remove** above.
 
 ## Your privacy
 Nothing is sent to any server of ours. There is none. The extension reads the addresses of video that a page loads, only to list them in its window, and only while you look at it. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).

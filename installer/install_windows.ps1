@@ -5,7 +5,8 @@
 #   %LOCALAPPDATA%\AllVidSave\helper     the helper program Chrome talks to
 #   %LOCALAPPDATA%\AllVidSave\extension  a copy of the extension to load in Chrome
 #   one Chrome registry entry (HKCU\Software\Google\Chrome\NativeMessagingHosts\com.allvidsave.helper) that tells Chrome where the helper is
-# Undo: powershell -ExecutionPolicy Bypass -File install_windows.ps1 -Remove
+# Update: run it again. The big tools are only downloaded when they are missing.
+# Undo: "Remove from Windows.bat" (or: powershell -ExecutionPolicy Bypass -File install_windows.ps1 -Remove)
 param([switch]$Remove, [switch]$SkipTools)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -69,9 +70,10 @@ try {
   Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Base\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force -Path $Bin | Out-Null
 
-  if ($SkipTools) {
-    if (-not (Test-Path (Join-Path $Bin "yt-dlp.exe"))) { Stop-Here "nothing is installed yet, so there is nothing to update. Run Install on Windows.bat and type 1." }
-    Say "Updating the extension and the helper (the tools are not downloaded again)."
+  # The big tools are downloaded once. Running the installer again only refreshes the extension and the helper.
+  $HaveTools = (Test-Path (Join-Path $Bin "yt-dlp.exe")) -and (Test-Path (Join-Path $Bin "ffmpeg.exe")) -and (Test-Path (Join-Path $Bin "deno.exe"))
+  if ($SkipTools -or $HaveTools) {
+    Say "Tools are already installed, so only the extension and the helper are updated."
   } else {
     Say "1/5 Downloading yt-dlp (the part that finds the video)..."
     $name = $YtdlpFile[$Arch]
@@ -166,21 +168,14 @@ $Version = ""
 try { $Version = (Get-Content (Join-Path $ExtDst "manifest.json") -Raw | ConvertFrom-Json).version } catch { }
 Say ""
 Say "============================================================"
-Say " All Vid Save $Version is ready."
+Say " All Vid Save $Version is installed."
 Say "============================================================"
 Say ""
-Say " The extension is in this folder:"
+Say " Extension folder (a window with it has opened):"
 Say "   $ExtDst"
 Say ""
-Say " FIRST TIME: add it to Chrome"
-Say "   1. Open chrome://extensions and switch on Developer mode (top right)."
-Say "   2. Click Load unpacked and pick the folder above."
-Say "   3. Pin All Vid Save from the puzzle icon."
-Say ""
-Say " ALREADY ADDED BEFORE: update it"
-Say "   1. Open chrome://extensions."
-Say "   2. Press the round reload arrow on the All Vid Save card."
-Say "   (If the card points at a different folder, remove it and use Load unpacked with the folder above.)"
-Say ""
-Say " To remove everything later: run Install on Windows.bat again and type 2."
+Say " First time: in Chrome open chrome://extensions, switch on Developer mode,"
+Say "             click Load unpacked and pick the folder above."
+Say " Updating:   nothing to do. The extension updates itself within a few minutes."
+Say "             To do it now, press the reload arrow on its card in chrome://extensions."
 if (Test-Path $ExtDst) { Start-Process explorer.exe $ExtDst }

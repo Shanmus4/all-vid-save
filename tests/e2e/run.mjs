@@ -184,6 +184,28 @@ try {
   const bad = await ask({ type: "download", item: { ...item, url: base + "/missing.m3u8", title: "Missing" }, mode: "video", info: null });
   const badJob = await until(async () => { const j = (await ask({ type: "jobs" })).data.find((x) => x.id === bad.data.job.id); return j && j.state === "error" ? j : null; }, 30000);
   check("a missing video ends in a clear error", badJob?.error?.code === "gone", JSON.stringify(badJob?.error));
+
+  // Self update: the installer leaves a newer extension folder next to the helper; the extension notices through the helper and reloads once.
+  {
+    const tree = join(work, "installed");
+    mkdirSync(join(tree, "extension"), { recursive: true });
+    execFileSync("cp", ["-R", join(root, "helper"), join(tree, "helper")]);
+    writeFileSync(join(tree, "extension", "manifest.json"), JSON.stringify({ version: "99.0.0" }));
+    mkdirSync(join(profile, "NativeMessagingHosts"), { recursive: true });
+    writeFileSync(join(profile, "NativeMessagingHosts", "com.allvidsave.helper.json"), JSON.stringify({ name: "com.allvidsave.helper", description: "test", path: join(tree, "helper", "run_helper.sh"), type: "stdio", allowed_origins: [`chrome-extension://${EXT_ID}/`] }));
+    // Real helper, real extension folder on disk. Only the final reload call is replaced by a recorder (reloading would end this test page).
+    const t = await page(`chrome-extension://${EXT_ID}/popup/popup.html`);
+    await t.run("chrome.storage.local.remove('avsUpdate')");
+    const first = await t.run(`import(chrome.runtime.getURL("src/selfupdate.js")).then(async (m) => { let n = 0; const v = await m.reloadIfNewerOnDisk({ reload: () => n++ }); return JSON.stringify({ v, n }); })`);
+    check("a newer extension folder on disk makes the extension reload itself", first === '{"v":"99.0.0","n":1}', first);
+    await t.run("chrome.storage.local.set({ avsUpdate: { reloadedFor: '99.0.0', checkedAt: 0 } })");
+    const second = await t.run(`import(chrome.runtime.getURL("src/selfupdate.js")).then(async (m) => { let n = 0; const v = await m.reloadIfNewerOnDisk({ reload: () => n++ }); return JSON.stringify({ v, n }); })`);
+    check("it does not reload again for the same version", second === '{"v":null,"n":0}', second);
+    await t.run("chrome.storage.local.set({ avsUpdate: { checkedAt: Date.now() } })");
+    const third = await t.run(`import(chrome.runtime.getURL("src/selfupdate.js")).then(async (m) => { let n = 0; const v = await m.reloadIfNewerOnDisk({ reload: () => n++ }); return JSON.stringify({ v, n }); })`);
+    check("it asks the helper at most every 5 minutes", third === '{"v":null,"n":0}', third);
+    await cdp("Target.closeTarget", { targetId: t.targetId }).catch(() => {});
+  }
 } catch (e) {
   console.log("FAIL  runner crashed: " + (e.stack || e));
   results.push({ name: "runner", ok: false });

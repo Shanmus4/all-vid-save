@@ -24,35 +24,39 @@ Nothing else to install. It saves plain video files and HLS or DASH streams by i
 YouTube and sites whose player hides the video need the optional helper: get the Mac or Windows zip from the same Releases page.
 Full guide: https://github.com/Shanmus4/all-vid-save#readme
 `,
-  macos: `All Vid Save ${version} for Mac (with the optional helper)
+  macos: `All Vid Save ${version} for Mac (optional helper)
 
-This zip is for YouTube and sites whose player hides the video. For everything else the plain extension zip is enough.
+Most sites work with the plain extension zip. This zip adds YouTube and players that hide their video.
 
 1. Double click "Install on Mac.command".
    If the Mac says it cannot be opened: right click the file, choose Open, then Open again.
-2. Wait for "Done" (about a minute; it downloads the video tools into your own user folder, no password asked).
-3. In Chrome open chrome://extensions, switch on Developer mode, click Load unpacked and pick the folder the installer shows.
+2. Wait until it says "installed" (about a minute the first time; no password asked).
+3. First time only: in Chrome open chrome://extensions, switch on Developer mode, click Load unpacked and pick the folder it shows.
 
-Full guide, troubleshooting and removal: https://github.com/Shanmus4/all-vid-save#readme
+Updating: download the newer zip and double click "Install on Mac.command" again. The extension updates itself within a few minutes.
+Removing: double click "Remove from Mac.command".
+More help: https://github.com/Shanmus4/all-vid-save#readme
 `,
-  windows: `All Vid Save ${version} for Windows (with the optional helper)
+  windows: `All Vid Save ${version} for Windows (optional helper)
 
-This zip is for YouTube and sites whose player hides the video. For everything else the plain extension zip is enough.
+Most sites work with the plain extension zip. This zip adds YouTube and players that hide their video.
 
-1. Double click "Install on Windows.bat" and type 1.
+1. Double click "Install on Windows.bat".
    If Windows shows a blue "protected your PC" box: click More info, then Run anyway.
-2. Wait for "Done" (a few minutes; it downloads about 200 MB of video tools into your own user folder, no administrator rights needed).
-3. In Chrome open chrome://extensions, switch on Developer mode, click Load unpacked and pick the folder the installer shows.
+2. Wait until it says "installed" (a few minutes the first time; it downloads about 200 MB into your own user folder, no administrator rights).
+3. First time only: in Chrome open chrome://extensions, switch on Developer mode, click Load unpacked and pick the folder it shows.
 
-The Windows installer has not been tested on a real Windows PC yet. If something fails, please open an issue.
-Full guide, troubleshooting and removal: https://github.com/Shanmus4/all-vid-save#readme
+Updating: download the newer zip and double click "Install on Windows.bat" again. The extension updates itself within a few minutes.
+Removing: double click "Remove from Windows.bat".
+This installer has not been tested on a real Windows PC yet. If something fails, please open an issue.
+More help: https://github.com/Shanmus4/all-vid-save#readme
 `,
 };
 
 const PER_OS = {
-  macos: { files: [["installer/install_mac.sh", "install/install_mac.sh"], ["installer/Install on Mac.command", "Install on Mac.command"]],
+  macos: { files: [["installer/install_mac.sh", "install/install_mac.sh"], ["installer/Install on Mac.command", "Install on Mac.command"], ["installer/Remove from Mac.command", "Remove from Mac.command"]],
            helper: ["avs_helper", "run_helper.sh", "install_helper.sh", "extension_id.txt"] },
-  windows: { files: [["installer/install_windows.ps1", "install/install_windows.ps1"], ["installer/Install on Windows.bat", "Install on Windows.bat"]],
+  windows: { files: [["installer/install_windows.ps1", "install/install_windows.ps1"], ["installer/Install on Windows.bat", "Install on Windows.bat"], ["installer/Remove from Windows.bat", "Remove from Windows.bat"]],
              helper: ["avs_helper", "run_helper.bat", "extension_id.txt"] },
 };
 

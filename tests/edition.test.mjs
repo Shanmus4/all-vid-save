@@ -47,8 +47,8 @@ test("the macOS and Windows release zips each hold the extension, the helper, th
     } finally { rmSync(out, { recursive: true, force: true }); }
   }
   const want = {
-    macos: ["install/install_mac.sh", "Install on Mac.command", "helper/run_helper.sh", "helper/install_helper.sh"],
-    windows: ["install/install_windows.ps1", "Install on Windows.bat", "helper/run_helper.bat"],
+    macos: ["install/install_mac.sh", "Install on Mac.command", "Remove from Mac.command", "helper/run_helper.sh", "helper/install_helper.sh"],
+    windows: ["install/install_windows.ps1", "Install on Windows.bat", "Remove from Windows.bat", "helper/run_helper.bat"],
   };
   for (const os of Object.keys(want)) {
     const out = mkdtempSync(join(tmpdir(), "avs-relcheck-"));
@@ -76,15 +76,21 @@ test("the Windows installer pins the same Python as the launcher expects and onl
   assert.match(bat, /\.\.\\python\\python\.exe/);
 });
 
-test("both installers end by printing where the extension is and how to add or update it", () => {
+test("both installers end with the extension folder and a short first time / updating note, and ask nothing", () => {
   for (const [file, say] of [["install_windows.ps1", /Say "\s+\$ExtDst"/], ["install_mac.sh", /say "\s+\$BASE\/extension"/]]) {
     const text = readFileSync(new URL("../installer/" + file, import.meta.url), "utf8");
-    const end = text.slice(text.lastIndexOf("is ready."));
+    const end = text.slice(text.lastIndexOf("is installed."));
     assert.match(end, say, file + " prints the extension folder");
-    assert.match(end, /FIRST TIME/, file + " has first time steps");
-    assert.match(end, /ALREADY ADDED BEFORE/, file + " has update steps");
-    assert.match(end, /reload arrow/, file + " says to press the reload arrow");
+    assert.match(end, /First time:/, file + " has first time steps");
+    assert.match(end, /Updating:\s+nothing to do/, file + " says updating needs nothing");
+    assert.match(end, /reload arrow/, file + " still says how to reload by hand");
+    assert.ok(end.split("\n").length < 20, file + " keeps the ending short");
   }
   const bat = readFileSync(new URL("../installer/Install on Windows.bat", import.meta.url), "utf8");
-  assert.match(bat, /choice%"=="3"[\s\S]*-SkipTools/, "option 3 updates without downloading the tools");
+  assert.doesNotMatch(bat, /set \/p/i, "the Windows installer asks no question");
+  assert.doesNotMatch(bat, /-Remove/, "removing is a separate file");
+  assert.match(readFileSync(new URL("../installer/Remove from Windows.bat", import.meta.url), "utf8"), /-Remove/);
+  for (const f of ["install_windows.ps1", "install_mac.sh"]) {
+    assert.match(readFileSync(new URL("../installer/" + f, import.meta.url), "utf8"), /only the extension and the helper are updated/, f + " skips the big downloads when the tools exist");
+  }
 });

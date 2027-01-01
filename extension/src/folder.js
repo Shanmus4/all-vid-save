@@ -30,6 +30,19 @@ export async function saveFolder(handle) {
   await chrome.storage.local.set({ [INFO_KEY]: { name: String(handle.name || "") } });
 }
 
+/** Opens Finder or Explorer and keeps the chosen folder. Throws AbortError when the person closes the window without choosing. */
+export async function pickFolder() {
+  const handle = await window.showDirectoryPicker({ id: "avs-save", mode: "readwrite", startIn: "downloads" });
+  await saveFolder(handle);
+  return handle;
+}
+
+export function pickErrorText(e) {
+  return e?.name === "SecurityError"
+    ? "Chrome does not allow that folder. Pick a folder inside it (for example a new one)."
+    : "Could not use that folder. Pick another one.";
+}
+
 export async function clearFolder() {
   await run("readwrite", (s) => s.delete(KEY));
   await chrome.storage.local.remove(INFO_KEY);

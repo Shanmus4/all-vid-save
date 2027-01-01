@@ -208,6 +208,7 @@ els.settingsBtn.addEventListener("click", () => {
 // ---- Start -------------------------------------------------------------
 (async function init() {
   paintHead();
+  send("checkUpdate").catch(() => {}); // the background reloads the extension when the installer left a newer one on disk
   try {
     settings = await send("settings");
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

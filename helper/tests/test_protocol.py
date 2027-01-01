@@ -61,6 +61,11 @@ class PipeTests(unittest.TestCase):
         self.assertEqual(out[0]["type"], "hello")
         self.assertIn("ytdlp", out[0]["tools"])
 
+    def test_hello_tells_which_extension_version_sits_next_to_the_helper(self):
+        # from the repo the extension folder is next to helper/, the same layout the installers create
+        out = self.run_helper([{"id": "h2", "type": "hello"}])
+        self.assertRegex(out[0]["extension"]["version"], r"^\d+\.\d+\.\d+$")
+
     def test_bad_requests_get_errors_not_crashes(self):
         out = self.run_helper([
             {"id": "a", "type": "probe", "url": "file:///etc/passwd"},

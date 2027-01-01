@@ -1,11 +1,22 @@
 """Entry point: read requests from Chrome, run them, write replies. Talks only through stdin/stdout."""
+import json
 import threading
+from pathlib import Path
 
 from . import VERSION, framing, osdep, preview, tools, validate, ytdlp
 from .jobs import Jobs
 
 
 _PREVIEW_SLOT = threading.Semaphore(1)
+
+
+def _extension_on_disk():
+    """The version of the extension folder the installer put next to the helper, so the extension can reload itself after an update."""
+    try:
+        manifest = Path(__file__).resolve().parent.parent.parent / "extension" / "manifest.json"
+        return {"version": str(json.loads(manifest.read_text(encoding="utf-8")).get("version") or "")[:20]}
+    except (OSError, ValueError):
+        return None
 
 
 def _bad(send, req_id, message):
@@ -35,7 +46,7 @@ def handle(msg, send, jobs):
     try:
         if kind == "hello":
             send({"id": req_id, "type": "hello", "version": VERSION, "tools": tools.tool_report(),
-                  "downloads": str(validate.downloads_root())})
+                  "downloads": str(validate.downloads_root()), "extension": _extension_on_disk()})
         elif kind == "probe":
             jobs.probe(req_id, validate.validate_url(msg.get("url")),
                        validate.validate_optional_url(msg.get("referer")), msg.get("cookies") is True)

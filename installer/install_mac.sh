@@ -82,8 +82,11 @@ install_tools() {
   xattr -dr com.apple.quarantine "$BIN" 2>/dev/null || true
 }
 
+# The big tools are downloaded once. Running the installer again only refreshes the extension and the helper.
 if [ "${AVS_SKIP_TOOLS:-}" = "1" ]; then
   say "Skipping the tool downloads (AVS_SKIP_TOOLS=1)."
+elif [ -x "$BIN/yt-dlp" ] && [ -x "$BIN/ffmpeg" ] && [ -x "$BIN/deno" ]; then
+  say "Tools are already installed, so only the extension and the helper are updated."
 else
   install_tools
 fi
@@ -99,21 +102,14 @@ xattr -dr com.apple.quarantine "$BASE" 2>/dev/null || true
 VERSION="$(grep -o '"version": *"[^"]*"' "$BASE/extension/manifest.json" 2>/dev/null | head -1 | sed 's/.*: *"\(.*\)"/\1/')"
 say ""
 say "============================================================"
-say " All Vid Save $VERSION is ready."
+say " All Vid Save $VERSION is installed."
 say "============================================================"
 say ""
-say " The extension is in this folder:"
+say " Extension folder (shown in Finder):"
 say "   $BASE/extension"
 say ""
-say " FIRST TIME: add it to Chrome"
-say "   1. Open chrome://extensions and switch on Developer mode (top right)."
-say "   2. Click Load unpacked and pick the folder above."
-say "   3. Pin All Vid Save from the puzzle icon."
-say ""
-say " ALREADY ADDED BEFORE: update it"
-say "   1. Open chrome://extensions."
-say "   2. Press the round reload arrow on the All Vid Save card."
-say "   (If the card points at a different folder, remove it and use Load unpacked with the folder above.)"
-say ""
-say " To remove everything later: bash \"$HERE/install_mac.sh\" --remove"
+say " First time: in Chrome open chrome://extensions, switch on Developer mode,"
+say "             click Load unpacked and pick the folder above."
+say " Updating:   nothing to do. The extension updates itself within a few minutes."
+say "             To do it now, press the reload arrow on its card in chrome://extensions."
 if command -v open >/dev/null 2>&1 && [ "${AVS_SKIP_TOOLS:-}" != "1" ]; then open -R "$BASE/extension" 2>/dev/null || true; fi

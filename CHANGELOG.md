@@ -2,6 +2,13 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.3
+
+- **Choose folder** now opens Finder or Explorer straight from the popup, with no extra window. (If Chrome closes the popup while the folder window is open, a small window opens as a fallback so the choice is not lost.)
+- **Updating is one step.** Run the same installer again (no menu to answer). It skips the big downloads when the tools are already there, and the extension reloads itself within a few minutes, because the helper tells it a newer version is on disk. Plain extension zip users still press the reload arrow.
+- The Windows installer no longer asks 1, 2 or 3. Removing is its own file: `Remove from Windows.bat`, and `Remove from Mac.command` on the Mac.
+- The installers end with a short note: the extension folder, what to do the first time, and that updating needs nothing.
+
 ## 0.7.2
 
 - New: **Choose folder** in Settings opens Finder or Explorer. Videos the extension saves itself go into that folder. **Use Downloads** goes back to Downloads/AllVidSave. The optional helper cannot see a picked folder and keeps saving to Downloads/AllVidSave.
