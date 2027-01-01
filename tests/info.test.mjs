@@ -58,3 +58,12 @@ test("file names are safe on Mac and Windows", () => {
   assert.equal(savePath({ site: "a/b", bySite: false, title: "../t", ext: "mkv" }), "AllVidSave/t.mkv"); // a title can never climb out of the folder
   assert.equal(savePath({ site: "a/b", bySite: true, title: "t", ext: "mkv" }), "AllVidSave/ab/t.mkv");
 });
+
+test("middleTruncate keeps the start and the end, and leaves short text alone", async () => {
+  const { middleTruncate } = await import("../extension/src/names.js");
+  assert.equal(middleTruncate("Videos", 30), "Videos");
+  const out = middleTruncate("My very long external drive folder name for videos 2027", 30);
+  assert.equal(out.length, 30);
+  assert.ok(out.startsWith("My very long ") && out.endsWith("videos 2027") && out.includes("…"), out);
+  assert.equal(middleTruncate(undefined), "");
+});

@@ -2,6 +2,11 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.6
+
+- **Save to** shows the chosen folder in its own box, and a long name is cut in the middle so the start and the end stay visible. Hover it to see the whole name. Chrome only tells an extension a picked folder's name, never the full path, so the drive and parent folders cannot be shown.
+- The playlist switch now says what it does: "Videos from a playlist go in a sub folder named after the playlist."
+
 ## 0.7.5
 
 - **Choose folder always opens Finder or Explorer directly.** The small "Choose a folder" window is gone. 0.7.4 opened it on every Mac with Chrome 154 or newer, which was wrong for Macs where the popup stays open. Known Chrome bug (issue 570122817): on a Mac with Stage Manager on, Chrome can close the popup when the Finder window closes; if that happens, open Settings and choose the folder again.

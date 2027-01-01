@@ -21,3 +21,12 @@ export function savePath({ site, bySite, title, ext }) {
   parts.push(cleanName(title, "video") + "." + ext);
   return parts.join("/");
 }
+
+/** Long text cut in the middle, so the start and the end both stay visible: "Backup Dri…Videos 2027". */
+export function middleTruncate(text, max = 30) {
+  const t = String(text ?? "");
+  if (t.length <= max) return t;
+  const keep = Math.max(max - 1, 2);
+  const head = Math.ceil(keep / 2);
+  return t.slice(0, head) + "…" + t.slice(t.length - (keep - head));
+}
