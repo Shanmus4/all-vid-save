@@ -16,13 +16,6 @@ chrome.webRequest.onHeadersReceived.addListener(onHeaders, { urls: ["<all_urls>"
 chrome.webNavigation.onCommitted.addListener(onCommitted);
 chrome.webNavigation.onHistoryStateUpdated.addListener(onHistory);
 chrome.tabs.onRemoved.addListener((tabId) => dropTab(tabId));
-// The popup keeps a port open while the folder window is shown. If the popup vanishes before saying "done", open the fallback window.
-chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== "folder-pick" || port.sender?.id !== chrome.runtime.id) return;
-  let done = false;
-  port.onMessage.addListener((m) => { if (m?.done === true) done = true; });
-  port.onDisconnect.addListener(() => { if (!done) chrome.windows.create({ url: chrome.runtime.getURL("folder/choose.html"), type: "popup", width: 420, height: 260 }); });
-});
 reloadIfNewerOnDisk();
 // A tab swapped for another (pre-rendered pages): the old tab's list must not live on.
 chrome.tabs.onReplaced.addListener((added, removed) => dropTab(removed));

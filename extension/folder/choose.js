@@ -1,5 +1,5 @@
-// Fallback window. Normally the folder window opens straight from the popup; this page only appears when Chrome closed the popup
-// while the folder window was open (the background then opens this page so the choice is not lost).
+// Small window used on a Mac with Chrome 154 or newer, where Chrome closes the toolbar popup when the Finder window closes.
+// Everywhere else the Finder or Explorer window opens straight from the popup (popupSurvivesFolderWindow).
 import { pickFolder, pickErrorText } from "../src/folder.js";
 
 const msg = document.getElementById("msg");
