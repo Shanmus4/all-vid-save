@@ -43,9 +43,15 @@ The installer downloads yt-dlp, ffmpeg and deno from their official sites, check
 | Tells Chrome where the helper is | one file in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` | one registry entry under `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\` |
 | Your videos (both ways of saving) | `Downloads/AllVidSave/` | `Downloads\AllVidSave\` |
 
-**Update:** download the newer zip and load the new folder (and run the helper installer again if you use it). **Remove the helper:** on the Mac, open Terminal, type `bash ` (with a space), drag `install/install_mac.sh` from the unzipped Mac folder into the window, type ` --remove` and press Return. On Windows, run `Install on Windows.bat` again and type `2`. Your saved videos stay.
+**Helper update:** download the newer Mac or Windows zip and run its installer again. **Remove the helper:** on the Mac, open Terminal, type `bash ` (with a space), drag `install/install_mac.sh` from the unzipped Mac folder into the window, type ` --remove` and press Return. On Windows, run `Install on Windows.bat` again and type `2`. Your saved videos stay.
 
 **Honest status:** the extension's saver is tested in a real Chrome with generated clips (plain MP4 and WebM, HLS with separate sound, encrypted HLS, DASH, and all four formats). The Mac helper installer is tested. The Windows helper and installer are covered by unit tests and a careful read, but have not run on a real Windows PC, so if something fails there please [open an issue](https://github.com/Shanmus4/all-vid-save/issues) with what it printed.
+
+### Update to a newer version (you already have it installed)
+1. Download the new `all-vid-save-extension-<version>.zip` from the Releases page.
+2. Unzip it **over the same folder** you loaded before (say yes to replace all files). If you unzip somewhere else, Chrome would see a second copy.
+3. Open `chrome://extensions` and press the round **reload arrow** on the All Vid Save card. Your settings stay.
+4. Close and reopen the popup.
 
 ### Other ways to install
 - **Chrome Web Store:** not published yet. A store copy leaves YouTube out, as the store requires.
@@ -61,14 +67,15 @@ Requirements: Google Chrome 116 or newer.
    - **repacked**: the same picture and sound in a different wrapper. Fast, and nothing is lost.
    - **converted**: the picture or sound is re-encoded. It takes longer and the size changes.
 4. Press **Save**. Open the **Downloads** tab to watch progress. You can pause, continue, cancel, play the file or show it in its folder.
-5. Files go to `Downloads/AllVidSave/`, in a folder for each site, named after the video.
+5. Files go to `Downloads/AllVidSave/`, in a folder for each site, named after the video. To change that, see **Choose where videos go** below.
 
 Handy things:
 - **Default** (first item in a card's format list) follows your Settings choice. The default "Same as the website" picks, for the quality on screen, the format that needs the least work.
 - **Playlists** (optional helper) show one playlist card. **Save all** saves up to 200 videos into one numbered folder.
 - **Hover** over a card to see a short silent preview. Plain files preview on their own; streams and hidden players need the optional helper for this.
 - **Reload** (the arrows at the top) looks at the page again. Use it after pressing play.
-- **Settings** (the sliders at the top): folder name, default quality, default format, folder for each site, number on the toolbar icon.
+- **Settings** (the sliders at the top): folder name, **ask where to save each video**, default quality, default format, folder for each site, number on the toolbar icon.
+- **Choose where videos go:** turn on **Ask where to save each video** and Chrome asks for a folder every time. To move everything for good (another drive, say), press **Open Chrome download settings** in Settings and change **Location** there. The optional helper always saves to `Downloads/AllVidSave/`.
 
 ## What it will not do
 - No videos that are locked with DRM (Netflix, Disney+, Prime Video and similar). Their video is encrypted, and this project does not try to open it.
@@ -86,7 +93,7 @@ More detail on what works and what does not: [docs/work/T12-cases.md](docs/work/
 - **A site refuses ("403"):** reload the page, play the video once, and try again.
 - **After updating the helper:** download the newer zip and run its installer again so Chrome uses the new helper.
 - **Windows installer stops with a download error:** check your internet or company firewall (it needs github.com and python.org), then run it again. It is safe to repeat.
-- **To remove everything:** remove the extension on `chrome://extensions`, delete its unzipped folder, and remove the helper as described under **Update** above if you installed it. Your saved videos stay in `Downloads/AllVidSave/`.
+- **To remove everything:** remove the extension on `chrome://extensions`, delete its unzipped folder, and remove the helper as described under **Helper update** above if you installed it. Your saved videos stay in `Downloads/AllVidSave/`.
 
 ## Your privacy
 Nothing is sent to any server of ours. There is none. The extension reads the addresses of video that a page loads, only to list them in its window, and only while you look at it. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).

@@ -71,12 +71,14 @@ async function saveFile({ id, url, ext, size }) {
   const filename = savePath({ folder: settings.folder, site: m.site, bySite: settings.bySite, title: m.title, ext });
   let dlId;
   try {
-    dlId = await chrome.downloads.download({ url, filename, conflictAction: "uniquify", saveAs: false });
+    dlId = await chrome.downloads.download({ url, filename, conflictAction: "uniquify", saveAs: settings.askWhere });
   } catch (e) {
+    if (/cancel/i.test(e.message || "")) return { ok: false, code: "declined", message: "You closed the save window, so nothing was saved." };
     return { ok: false, code: "failed", message: "Chrome would not save the file: " + (e.message || "unknown reason") };
   }
   const d = await finished(dlId);
   if (!d || d.state !== "complete") {
+    if (d?.error === "USER_CANCELED") return { ok: false, code: "declined", message: "You closed the save window, so nothing was saved." };
     const full = /DISK_FULL|NO_SPACE/i.test(d?.error || "");
     return { ok: false, code: full ? "disk" : "failed", message: full ? "Your disk is full." : "Chrome could not save the file." };
   }

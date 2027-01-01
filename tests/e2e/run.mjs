@@ -75,6 +75,21 @@ try {
   const head = await ui.run("document.getElementById('head-title').textContent + ' | ' + document.getElementById('banner').children.length");
   check("the popup opens with no helper warning and no error", /No videos yet|Open a web page|video/i.test(head) && head.endsWith("| 0"), head);
 
+  const set0 = (await ask({ type: "settings" })).data;
+  const set1 = (await ask({ type: "saveSettings", settings: { ...set0, askWhere: true } })).data;
+  await ask({ type: "saveSettings", settings: { ...set0, askWhere: false } });
+  check("the ask-where-to-save setting is stored and switched off again", set0.askWhere === false && set1.askWhere === true, JSON.stringify({ before: set0.askWhere, after: set1.askWhere }));
+  await ui.run("document.getElementById('btn-settings').click()");
+  await sleep(500);
+  const panel = await ui.run("[!!document.getElementById('set-ask'), !!document.getElementById('set-chrome-dl')].join()");
+  check("Settings shows the save-window switch and the Chrome download settings button", panel === "true,true", panel);
+  const tabsBefore = await ui.run("chrome.tabs.query({}).then((t) => t.length)");
+  await ui.run("document.getElementById('set-chrome-dl').click()");
+  await sleep(1000);
+  const tabsAfter = await ui.run("chrome.tabs.query({}).then((t) => t.length)");
+  check("the button opens a new tab (Chrome's download settings)", tabsAfter === tabsBefore + 1, tabsBefore + " -> " + tabsAfter);
+  await ui.run("document.getElementById('btn-settings').click()");
+
   const cases = [
     { name: "plain MP4 saved as MP4", kind: "file", path: "/clip.mp4", mode: "video", expect: { ext: "mp4", video: "h264", audio: "aac" }, direct: true },
     { name: "WebM saved as MP4", kind: "file", path: "/clip.webm", mode: "video", expect: { ext: "mp4", video: "vp9" } },

@@ -2,6 +2,10 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.1
+
+- New: choose where videos go. Settings has "Ask where to save each video" (Chrome's save window opens for each one, so any folder works) and a button that opens Chrome's own download settings to move the whole Downloads folder. The folder name setting still picks the sub folder. The save window applies to videos the extension saves itself; the optional helper still writes to Downloads.
+
 ## 0.7.0
 
 - New: the extension saves by itself. No helper, yt-dlp or ffmpeg install is needed for plain video and sound files, HLS streams (also with a plain AES-128 key) and DASH streams, saved as MP4, MKV, MP3 or M4A. The pieces are fetched by the extension and joined or converted with ffmpeg.wasm, which runs in the browser from a copy that ships inside the extension (`extension/vendor/ffmpeg`, nothing is loaded from the internet).

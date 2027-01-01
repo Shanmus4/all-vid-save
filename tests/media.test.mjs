@@ -134,6 +134,9 @@ test("settings are cleaned", () => {
   assert.equal(s.ytCookies, true);
   assert.equal(cleanSettings({ ytCookies: "yes" }).ytCookies, false); // off unless it is a real true
   assert.equal(cleanSettings({ folder: "///" }).folder, "AllVidSave");
+  assert.equal(cleanSettings(null).askWhere, false); // the save window is off unless asked for
+  assert.equal(cleanSettings({ askWhere: true }).askWhere, true);
+  assert.equal(cleanSettings({ askWhere: "yes" }).askWhere, false);
 });
 
 test("pickHeight", () => {
