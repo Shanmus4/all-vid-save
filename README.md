@@ -43,7 +43,7 @@ The installer downloads yt-dlp, ffmpeg and deno from their official sites, check
 | Tells Chrome where the helper is | one file in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` | one registry entry under `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\` |
 | Your videos (both ways of saving) | `Downloads/AllVidSave/` | `Downloads\AllVidSave\` |
 
-**Update:** download the newer zip and load the new folder (and run the helper installer again if you use it). **Remove the helper:** `bash install/install_mac.sh --remove` on the Mac, or run `Install on Windows.bat` and type `2`. Your saved videos stay.
+**Update:** download the newer zip and load the new folder (and run the helper installer again if you use it). **Remove the helper:** on the Mac, open Terminal, type `bash ` (with a space), drag `install/install_mac.sh` from the unzipped Mac folder into the window, type ` --remove` and press Return. On Windows, run `Install on Windows.bat` again and type `2`. Your saved videos stay.
 
 **Honest status:** the extension's saver is tested in a real Chrome with generated clips (plain MP4 and WebM, HLS with separate sound, encrypted HLS, DASH, and all four formats). The Mac helper installer is tested. The Windows helper and installer are covered by unit tests and a careful read, but have not run on a real Windows PC, so if something fails there please [open an issue](https://github.com/Shanmus4/all-vid-save/issues) with what it printed.
 
@@ -65,8 +65,8 @@ Requirements: Google Chrome 116 or newer.
 
 Handy things:
 - **Default** (first item in a card's format list) follows your Settings choice. The default "Same as the website" picks, for the quality on screen, the format that needs the least work.
-- **Playlists** show one playlist card. **Save all** saves up to 200 videos into one numbered folder.
-- **Hover** over a card to see a short silent preview.
+- **Playlists** (optional helper) show one playlist card. **Save all** saves up to 200 videos into one numbered folder.
+- **Hover** over a card to see a short silent preview. Plain files preview on their own; streams and hidden players need the optional helper for this.
 - **Reload** (the arrows at the top) looks at the page again. Use it after pressing play.
 - **Settings** (the sliders at the top): folder name, default quality, default format, folder for each site, number on the toolbar icon.
 
@@ -86,13 +86,13 @@ More detail on what works and what does not: [docs/work/T12-cases.md](docs/work/
 - **A site refuses ("403"):** reload the page, play the video once, and try again.
 - **After updating the helper:** download the newer zip and run its installer again so Chrome uses the new helper.
 - **Windows installer stops with a download error:** check your internet or company firewall (it needs github.com and python.org), then run it again. It is safe to repeat.
-- **To remove everything:** see **Update** and **Remove** above.
+- **To remove everything:** remove the extension on `chrome://extensions`, delete its unzipped folder, and remove the helper as described under **Update** above if you installed it. Your saved videos stay in `Downloads/AllVidSave/`.
 
 ## Your privacy
 Nothing is sent to any server of ours. There is none. The extension reads the addresses of video that a page loads, only to list them in its window, and only while you look at it. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ## For developers
-- Run the tests: `node --test tests/*.test.mjs`, the real browser check `node tests/e2e/run.mjs` (needs ffmpeg and a Chromium from Playwright), and `cd helper && PYTHONPATH=. /usr/bin/python3 -B -m unittest discover -s tests -t .`
+- Raw clone: run `node tools/fetch-ffmpeg-core.mjs` first (see Install). Run the tests: `node --test tests/*.test.mjs`, the real browser check `node tests/e2e/run.mjs` (needs ffmpeg and a Chromium from Playwright), and `cd helper && PYTHONPATH=. /usr/bin/python3 -B -m unittest discover -s tests -t .`
 - Pack the release zips for GitHub: `node tools/build-release.mjs` (the Mac and Windows downloads, output in `dist/`). Pack the Chrome Web Store zip: `node tools/build-store.mjs`. How to publish it: [store/PUBLISH.md](store/PUBLISH.md).
 - Mac and Windows differences in the helper live in one file, `helper/avs_helper/osdep.py`.
 - How it works: the extension finds videos (video tags, network responses, page metadata, known player frames) and shows them. Saving is done by the extension itself (`extension/engine/`: stream readers for HLS and DASH, a downloader, and ffmpeg.wasm in an offscreen page) or, for YouTube and hidden players, by the helper, which runs `yt-dlp` and `ffmpeg`. Chrome starts the helper through native messaging, a built in and safe way for an extension to talk to a program on your computer.

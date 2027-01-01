@@ -4,10 +4,13 @@ Small fixes are welcome. Keep changes small and tested.
 
 ## Run the checks
 ```bash
+node tools/fetch-ffmpeg-core.mjs   # once after cloning: downloads the 32 MB ffmpeg.wasm (not kept in git)
 node --test tests/*.test.mjs
+node tests/e2e/run.mjs   # real Chromium, generated clips, needs ffmpeg installed
 cd helper && PYTHONPATH=. python3 -B -m unittest discover -s tests -t .
 bash tools/guard.sh   # run before a commit: blocks media files, keys and private paths
-node tools/build-store.mjs   # packs the Chrome Web Store zip and the helper zip into dist/
+node tools/build-release.mjs   # extension, Mac and Windows zips into dist/
+node tools/build-store.mjs   # Chrome Web Store zip into dist/
 ```
 
 The repository always holds the GitHub edition (`extension/src/edition.js` says `store: false`). Only the build script flips it for the store zip. Never commit `store: true`.

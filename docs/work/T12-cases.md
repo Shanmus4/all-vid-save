@@ -20,7 +20,10 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 | YouTube chunk requests | Ignored, the page card handles it |
 | Copy protected (DRM), login, live, playlist | Refused with a plain message, no download starts |
 | Same video pressed twice | Second press is blocked as a duplicate |
-| Helper missing | Banner with the one command to run |
+| Helper missing (0.7.0) | No banner. Plain files, HLS and DASH save without it. Page, embed and playlist cards show a calm note that they need the optional helper |
+| Video over about 500 MB, or the built in saver fails (toobig, ffmpeg, unsupported, failed) | Tried once more with the helper if installed, otherwise the first error is shown |
+| HLS with SAMPLE-AES or a non identity key format, DASH with ContentProtection | Refused as copy protected, nothing saved |
+| Live HLS or DASH | Refused as live |
 | Chrome closed during a download | Job is cancelled by the helper and shown as interrupted next time |
 | Disk almost full | Helper refuses with a clear message |
 | Local or private addresses (localhost, 192.168..., 127.1, 2130706433, names that resolve to a private address) | Refused by the helper |
@@ -64,7 +67,7 @@ Rest the pointer 200 ms on a thumbnail and 5 seconds play, silent, looped, insid
 - Plain video files play straight from the site (long files start 15 percent in).
 - Streams and players: the helper cuts a small clip with yt-dlp and ffmpeg (480 px wide at most, under 1 MB, about 3 s to make). One clip at a time; if busy, the next hover tries again. Eight clips are kept in memory.
 - If the helper cannot make a clip, that card keeps its still picture. No error is shown.
-- Needs the helper copy refreshed: re-run `bash helper/install_helper.sh` after updating.
+- Needs the helper copy refreshed: re-run the helper installer after updating. Without a helper, stream cards keep their still picture.
 - Off when the system asks for reduced motion.
 
 ## How pages play video, and what All Vid Save does about each (2026-12-31, T26)
