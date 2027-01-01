@@ -275,7 +275,7 @@ export const kindWord = (kind) => KIND_WORD[kind] || "";
 export function kindOf(info, height, mode) {
   if (mode === "mp3" || mode === "m4a") return info?.audio_kinds?.[mode] || null;
   const q = info?.heights?.find((x) => x.h === height) || info?.heights?.[0];
-  return q?.kinds?.[mode] || null;
+  return (q?.kinds ?? info?.kinds)?.[mode] || null; // a plain file has no qualities: its kinds sit on the info itself
 }
 /** The default format "same as the website", worked out for the quality on screen: the format that needs the least
  *  work at that height (original, then repacked, then converted). A tie goes to MP4, which plays everywhere.
@@ -283,9 +283,9 @@ export function kindOf(info, height, mode) {
  *  MP4 when nothing is known. */
 export function siteFormat(info, height = null) {
   const list = (info?.heights || []).filter((q) => q.kinds);
-  const q = list.find((x) => x.h === height) || list[0];
-  if (!q) return "video";
+  const kinds = (list.find((x) => x.h === height) || list[0])?.kinds || info?.kinds;
+  if (!kinds) return "video";
   const cost = { original: 0, remux: 1, recode: 2 };
-  const score = (mode) => cost[q.kinds[mode]] ?? cost.recode;
+  const score = (mode) => cost[kinds[mode]] ?? cost.recode;
   return score("mkv") < score("video") ? "mkv" : "video";
 }

@@ -22,7 +22,7 @@ function emit(msg) {
 function plainDisconnectReason(text) {
   const t = String(text || "");
   if (/not found|forbidden|access|not allowed/i.test(t)) {
-    return { code: "no_helper", message: "The helper program is not set up. Open setup help." };
+    return { code: "no_helper", message: "This video needs the optional helper program, which is not installed. See the README for how to add it." };
   }
   return { code: "helper_closed", message: "The helper program stopped. Try again." };
 }

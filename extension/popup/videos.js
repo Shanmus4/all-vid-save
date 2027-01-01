@@ -18,7 +18,7 @@ const isYouTube = (u) => /^https?:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be)\//
 // A card that was removed before its turn comes up is skipped, so a page that changes fast does not queue dead work.
 const probes = createQueue(2, ({ card, cb, dead }) => dead()
   ? undefined
-  : send("probe", { url: card.url, referer: card.referer }).then((info) => cb(info, null), (err) => cb(null, err)));
+  : send("probe", { url: card.url, referer: card.referer, kind: card.kind, mime: card.mime, size: card.size, duration: card.duration }).then((info) => cb(info, null), (err) => cb(null, err)));
 
 // What decides whether a card needs redrawing. A grabbed still changes every scan, so it counts once.
 const signature = (c) => [c.url, c.kind, c.size, c.duration, c.title, c.role, c.twinOf, c.poster && c.poster.startsWith("data:") ? "still" : c.poster, c.embed, c.drm].join("|");
@@ -151,7 +151,7 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
     }));
     if (err && !BLOCKING[err.code]) {
       const retry = button("Check again", { cls: "link", onclick: () => { state.err = null; draw(); startProbe(true); } });
-      const calm = err.code === "botcheck" || err.code === "cookies"; // a robot check is not the video's fault: say so, and keep Save available
+      const calm = err.code === "botcheck" || err.code === "cookies" || err.code === "no_helper"; // not the video's fault: say so, and keep Save available
       const ytHint = !EDITION.store && err.code === "botcheck" && isYouTube(state.card.url) && !settings.ytCookies ? "For YouTube you can turn on \"Use my Chrome sign-in for YouTube\" in Settings. " : "";
       controls.append(h("p", { class: calm ? "meta note" : "meta err note" }, calm ? `${err.message} ${ytHint}` : `Could not read the details (${err.message}) `, retry));
     }

@@ -4,7 +4,7 @@ Written 1 Jan 2027 from Google's own pages (links at the end). Do the steps in o
 
 ## What you are publishing, in plain words
 - **The store version** is the same code as GitHub, with two differences made by the build script: YouTube is left out, and the development `key` line is removed from the manifest. The store requires both. (Video DownloadHelper's own Chrome page says it does not support YouTube for the same reason, so it is not an exception that other extensions get.)
-- **The helper** is not in the store. Chrome extensions cannot run programs on your Mac, so people install the helper from GitHub. This is the part most likely to be questioned in review. See "Risks" below.
+- **The helper** is optional and not in the store. The extension saves plain files, HLS and DASH by itself (ffmpeg.wasm inside the extension). The helper only adds sites whose player hides the video, and the store version leaves YouTube out anyway.
 
 ## Step 0. What is already done for you
 - Store zip: made by `node tools/build-store.mjs` into `dist/`.
@@ -53,7 +53,7 @@ Press **Submit for review**. Keep the box ticked to publish automatically after 
 - For each new version: raise the version in `extension/manifest.json`, run `node tools/build-store.mjs`, upload the new zip under **Package**, **Upload new package**, submit.
 
 ## Risks (honest list)
-1. **The helper.** Google's quality rules do not allow "functionality that is not directly provided by the extension". All Vid Save finds videos, shows sizes and talks to a helper that saves. A reviewer could say the saving is not in the extension. The test instructions and the listing say this openly, which is the best defence. If rejected for this, the reply will say so, and the GitHub install remains available.
+1. **Bundled ffmpeg.wasm.** The extension carries a 32 MB WebAssembly file under GPL-2.0-or-later. The licence and source are named in THIRD_PARTY.md; reviewers may ask about `wasm-unsafe-eval` and the `offscreen` and `declarativeNetRequest` permissions, which listing.md explains. The optional helper is a smaller risk now, since saving no longer depends on it.
 2. **Copyright rule.** Google's policy says not to "encourage, facilitate, or enable the unauthorized access, download, or streaming of copyrighted content". The listing says public videos only, no DRM, no logins, and tells people to respect rights. Do not add screenshots, wording or examples that show a specific streaming service, a film or a TV show.
 3. **Broad access.** "All sites" access draws closer review. The reasons in listing.md are specific; keep them.
 4. **YouTube.** If a future version turns YouTube back on in the store build, expect removal. The build script and tests keep it out.

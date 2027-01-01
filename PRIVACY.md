@@ -29,7 +29,10 @@ No personal information, no account details, no cookies, no browsing history is 
 | webNavigation | To start a fresh list when you open a new page. |
 | scripting | To read the open page's video tags and details when you open the window. |
 | storage | To keep your settings and your recent downloads list. |
-| nativeMessaging | To talk to the helper program on your computer that does the saving. |
+| nativeMessaging | To talk to the optional helper program on your computer that saves YouTube and other sites whose player hides the video. |
+| downloads | To save the finished video into your Downloads folder, and to open it or show it in its folder. |
+| offscreen | To run the built in saver (it joins and converts video with ffmpeg in the browser) in a hidden page that can hold big files. |
+| declarativeNetRequest | To set the Referer header on a save's own requests, for that video's hosts only, while it runs. Some sites only hand out video to requests that look like they come from their own page. |
 
 ## The helper program
 The helper is a small program you install on your own computer. It runs `yt-dlp` and `ffmpeg`, refuses addresses on your local network, and writes only inside your Downloads folder.

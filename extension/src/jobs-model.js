@@ -68,6 +68,7 @@ export function applyMessage(job, msg) {
       return true;
     case "done":
       Object.assign(job, { state: "done", path: String(msg.path || ""), name: String(msg.name || ""), size: Number(msg.size) || null,
+        dlId: Number.isInteger(msg.dlId) ? msg.dlId : null,
         eta: null, speed: null });
       if (job.total) job.done = job.total;
       if (job.playlist && Number.isFinite(msg.count)) job.count = msg.count;

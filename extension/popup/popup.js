@@ -150,24 +150,6 @@ async function sync() {
 }
 els.syncBtn.addEventListener("click", sync);
 
-async function checkHelper() {
-  try {
-    await send("hello");
-    els.banner.replaceChildren();
-  } catch (e) {
-    if (e.code === "timeout" || e.code === "helper_closed") {
-      els.banner.replaceChildren(h("div", { class: "banner", role: "alert" },
-        h("h2", { text: "Helper is slow to start" }),
-        h("p", { text: "The helper did not answer yet. Reopen this window in a moment." })));
-      return;
-    }
-    els.banner.replaceChildren(h("div", { class: "banner", role: "alert" },
-      h("h2", { text: "Helper program not found" }),
-      h("p", { text: "Saving needs a small helper on this Mac. In Terminal, go to the All Vid Save project folder and run this once, then reopen this window:" }),
-      h("code", { text: "bash helper/install_helper.sh" })));
-  }
-}
-
 // ---- Downloads -------------------------------------------------------
 async function loadJobs() {
   let jobs = [];
@@ -235,7 +217,6 @@ els.settingsBtn.addEventListener("click", () => {
     els.videoEmpty.replaceChildren(emptyState({ ico: "alert", title: "Something went wrong", text: e.message }));
     return;
   }
-  checkHelper();
   await Promise.all([loadVideos(), loadJobs()]);
   schedule();
 })();

@@ -31,10 +31,11 @@ export async function renderSettings(root, settings, { onChange }) {
       h("input", { type: "checkbox", role: "switch", class: "switch", id, checked: s[key], onchange: (e) => commit({ [key]: e.target.checked }) })),
     h("p", { class: "hint-text", text: hint }));
 
-  const status = h("p", { class: "hint-text", text: "Checking the helper program..." });
+  const status = h("p", { class: "hint-text", text: "Checking..." });
+  const SAVER = "Saving works inside the extension: plain files and HLS or DASH streams. ";
   send("hello").then(
-    (r) => { status.textContent = `Helper ready. yt-dlp ${r.tools?.ytdlp?.version || "missing"}, ffmpeg ${r.tools?.ffmpeg?.version ? "ready" : "missing"}.`; },
-    (e) => { status.textContent = e.message; });
+    (r) => { status.textContent = SAVER + `Helper program found (yt-dlp ${r.tools?.ytdlp?.version || "missing"}), so YouTube and other players work too.`; },
+    (e) => { status.textContent = SAVER + (e.code === "no_helper" ? "The optional helper program is not installed. It is only needed for YouTube and sites whose player hides the video." : e.message); });
 
   root.replaceChildren(
     h("div", { class: "set-head" }, h("h2", { text: "Settings" }), saved),
@@ -47,7 +48,7 @@ export async function renderSettings(root, settings, { onChange }) {
       check("set-badge", "Show a number on the toolbar icon", "Counts the videos found on the open page.", "badge"),
       ...(EDITION.store ? [] : [check("set-yt", "Use my Chrome sign-in for YouTube", "Off by default. YouTube sometimes asks this Mac to prove it is not a robot. With this on, YouTube addresses (and no other site) use the YouTube sign-in already in your Chrome, so that check passes. Your sign-in never leaves this Mac. macOS may ask once to allow it.", "ytCookies")])),
     h("div", { class: "card stacked" },
-      h("div", { class: "field" }, h("span", { class: "lbl", text: "Helper program" }), status),
+      h("div", { class: "field" }, h("span", { class: "lbl", text: "Saving" }), status),
       h("div", { class: "field" }, h("span", { class: "lbl", text: "What this extension can do" }),
         h("p", { class: "hint-text", text: "It reads the web addresses of video the page loads, only to list them here. It saves a video only when you press Save. Public videos only: copy protected, login or paid videos are refused." }))),
     aboutCard());

@@ -37,6 +37,15 @@ test("the macOS and Windows release zips each hold the extension, the helper, th
   const root = fileURLToPath(new URL("..", import.meta.url));
   const version = JSON.parse(read(join(root, "extension/manifest.json"), "utf8")).version;
   execFileSync("node", [join(root, "tools/build-release.mjs")], { cwd: root, stdio: "pipe" });
+  {
+    const out = mkdtempSync(join(tmpdir(), "avs-relcheck-"));
+    try {
+      execFileSync("unzip", ["-q", join(root, `dist/all-vid-save-extension-${version}.zip`), "-d", out]);
+      const top = join(out, "AllVidSave-extension");
+      for (const f of ["START HERE.txt", "extension/manifest.json", "extension/vendor/ffmpeg/ffmpeg-core.wasm", "extension/engine/job.js", "extension/offscreen/offscreen.html"]) assert.ok(existsSync(join(top, f)), `extension zip is missing ${f}`);
+      assert.equal(existsSync(join(top, "helper")), false, "the plain extension zip holds no helper");
+    } finally { rmSync(out, { recursive: true, force: true }); }
+  }
   const want = {
     macos: ["install/install_mac.sh", "Install on Mac.command", "helper/run_helper.sh", "helper/install_helper.sh"],
     windows: ["install/install_windows.ps1", "Install on Windows.bat", "helper/run_helper.bat"],

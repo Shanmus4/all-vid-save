@@ -30,7 +30,7 @@ WHAT YOU GET
 - Your own folder name, default quality and default format
 
 WHAT YOU NEED (macOS only for now)
-Saving is done by a small helper program on your Mac, which uses the free tools yt-dlp and ffmpeg. The helper, with step by step setup, is on the project page: https://github.com/Shanmus4/all-vid-save . Without the helper the extension can still list videos but cannot save them.
+Saving happens inside the extension: plain video and sound files, HLS and DASH streams are fetched and joined (or converted to MP4, MKV, MP3 or M4A) by a copy of ffmpeg that runs in the browser. Nothing else to install. Sites whose player hides the video address can use an optional helper program, described on the project page: https://github.com/Shanmus4/all-vid-save .
 
 WHAT IT WILL NOT DO
 - It does not work with YouTube.
@@ -68,7 +68,10 @@ Screenshots use invented clips and drawn pictures. No real video frame, person o
 Find the public videos on the page the user is viewing and save the ones the user chooses to their Downloads folder.
 
 **Permission justifications:**
-- nativeMessaging: Saving files needs a program on the user's Mac, because a browser extension cannot run yt-dlp and ffmpeg itself. The extension talks only to its own helper program (com.allvidsave.helper), which writes only inside the Downloads folder.
+- nativeMessaging: Optional. Sites whose player hides the video address need yt-dlp, which a browser extension cannot run itself. The extension talks only to its own helper program (com.allvidsave.helper), which writes only inside the Downloads folder. Plain files, HLS and DASH are saved without it.
+- downloads, downloads.open: Saves the finished video into the Downloads folder and opens it or shows it in its folder.
+- offscreen: Runs the built in saver (ffmpeg.wasm joins and converts pieces in the browser) in a hidden page that can hold big files and start a worker.
+- declarativeNetRequest: Sets the Referer header on the save's own requests, for that video's hosts only, while it runs, because some sites only hand out video to requests from their own page.
 - webRequest: Reads the response headers of media requests the open page makes, to learn which video and audio files and streams the page loads. It only reads; it does not block or change any request.
 - webNavigation: Starts a fresh video list when the user opens a new page or the page address changes.
 - scripting: Runs a read only function in the open page when the user opens the extension window, to read the page's video tags, titles and lengths. It changes nothing on the page.
@@ -86,9 +89,7 @@ Find the public videos on the page the user is viewing and save the ones the use
 **Privacy policy URL:** https://github.com/Shanmus4/all-vid-save/blob/main/PRIVACY.md
 
 ## Test instructions tab
-This extension saves through a small helper program that runs on macOS. A reviewer who does not install it can still see the extension work (it lists videos and shows sizes only once the helper answers; without it the popup shows the banner "Helper program not found" and still lists the video cards).
-To test fully on macOS with Chrome:
-1. Install the free tools: `brew install yt-dlp ffmpeg`.
-2. Download the helper zip from https://github.com/Shanmus4/all-vid-save/releases (file `all-vid-save-helper-<version>.zip`), unzip it, and in Terminal run `cd "<unzipped folder>/AllVidSave-helper" && bash install_helper.sh`.
-3. Reload the extension, open https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_5MB.mp4 (a public sample video), click the extension icon, and press Save. The file appears in Downloads/AllVidSave/.
+The extension saves by itself, with nothing else to install. To test:
+1. Open https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_5MB.mp4 (a public sample video), click the extension icon, and press Save. The file appears in Downloads/AllVidSave/.
+The optional helper (not needed for this test) is only for sites whose player hides the video address.
 No account or password is needed anywhere.

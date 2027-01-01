@@ -4,6 +4,8 @@ import { buildCards } from "./cards.js";
 import { scanPage } from "./scan.js";
 import { isBlockedHere, isScannablePage, visibleCardIds } from "./media.js";
 import { hello, probe, preview } from "./helper.js";
+import { lookupLocal } from "./engine-host.js";
+import { canSaveLocally } from "../engine/probe.js";
 import * as dl from "./downloads.js";
 import { EDITION } from "./edition.js";
 import { loadSettings, saveSettings } from "./settings.js";
@@ -69,12 +71,13 @@ function cachePut(url, entry) {
   probeCache.set(url, entry);
   while (probeCache.size > PROBE_CACHE_MAX) probeCache.delete(probeCache.keys().next().value);
 }
-async function cachedProbe(url, referer) {
+async function cachedProbe(url, referer, rest = {}) {
   const hit = cacheGet(url);
   if (hit) { if (hit.error) throw hit.error; return hit.info; }
   if (probing.has(url)) return probing.get(url);
   const { ytCookies } = await loadSettings();
-  const p = probe(url, referer, !EDITION.store && ytCookies)
+  const look = canSaveLocally(rest.kind) ? lookupLocal({ url, referer, ...rest }) : probe(url, referer, !EDITION.store && ytCookies);
+  const p = look
     .then((info) => { cachePut(url, { info }); return info; },
       (error) => { cachePut(url, { error, until: Date.now() + FAIL_CACHE_MS }); throw error; })
     .finally(() => probing.delete(url));
@@ -103,7 +106,7 @@ const notHere = (url) => { if (isBlockedHere(url)) throw Object.assign(new Error
 const handlers = {
   preview: ({ url, referer }) => { notHere(url); return cachedPreview(url, referer); },
   cards: ({ tabId }) => tabCards(tabId),
-  probe: ({ url, referer }) => { notHere(url); return cachedProbe(url, referer); },
+  probe: ({ url, referer, kind, mime, size, duration }) => { notHere(url); return cachedProbe(url, referer, { kind, mime, size, duration }); },
   download: (m) => { notHere(m.item?.url); return dl.download(m); },
   jobs: () => dl.list(),
   cancel: ({ id }) => dl.cancel(id),

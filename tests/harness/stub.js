@@ -84,10 +84,11 @@ const handlers = {
   probe: async ({ url }) => {
     const c = cards.find((x) => x.url === url);
     await delay(storeScene ? 120 : c.id === "c1" ? 700 : 300);
+    if (scenario === "nohelper" && ["page", "playlist"].includes(c.kind)) return fail("no_helper", "This video needs the optional helper program, which is not installed. See the README for how to add it.");
     if (c.id === "c3") return fail("drm", "This video is copy protected (DRM). All Vid Save cannot save it.");
     return ok(infos[c.id]);
   },
-  hello: async () => scenario === "nohelper" ? fail("no_helper", "The helper program is not set up. Open setup help.") : ok({ version: "0.1.0", tools: { ytdlp: { version: "2026.12.12" }, ffmpeg: { version: "9.1" } } }),
+  hello: async () => scenario === "nohelper" ? fail("no_helper", "no helper") : ok({ version: "0.1.0", tools: { ytdlp: { version: "2026.12.12" }, ffmpeg: { version: "9.1" } } }),
   jobs: async () => ok(jobs),
   settings: async () => ok(settings),
   saveSettings: async ({ settings: s }) => { settings = s; return ok(s); },
@@ -101,7 +102,7 @@ const handlers = {
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.6.0" }) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.7.0" }) },
   tabs: { query: async () => [{ id: 1 }] },
 };
 

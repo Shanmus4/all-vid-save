@@ -39,3 +39,4 @@ docs/reference/
 docs/work/*
 !docs/work/T12-cases.md
 dist/
+extension/vendor/ffmpeg/ffmpeg-core.wasm

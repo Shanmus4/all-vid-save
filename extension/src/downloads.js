@@ -4,6 +4,8 @@ import { newJob, itemsFrom, findDuplicate, applyMessage, trim, markInterrupted, 
 import { loadSettings, pickHeight } from "./settings.js";
 import { isHttp, kindOf } from "./media.js";
 import { EDITION } from "./edition.js";
+import { startLocal, pauseLocal, resumeLocal, cancelLocal, onEngineMessage } from "./engine-host.js";
+import { canSaveLocally, fileExtOf } from "../engine/probe.js";
 
 const VIDEO_MODES = ["video", "mkv"];
 const MODES = [...VIDEO_MODES, "mp3", "m4a"];
@@ -29,7 +31,11 @@ function scheduleFlush() {
   if (!flushTimer) flushTimer = setTimeout(flush, 400);
 }
 
-onHelperMessage((msg) => {
+// Messages from both savers (the helper program and the built in one) update the same job list.
+// Errors after which the helper program (if it is installed) may still manage: the built in converter is smaller than yt-dlp and ffmpeg.
+const HELPER_MAY_HELP = new Set(["toobig", "ffmpeg", "unsupported", "failed"]);
+
+function onMessage(msg) {
   if (msg.type === "disconnected") {
     let changed = false;
     for (const id of msg.lost || []) {
@@ -40,15 +46,27 @@ onHelperMessage((msg) => {
     return;
   }
   const j = jobs.find((x) => x.id === msg.id);
+  if (j?.local && msg.type === "error" && HELPER_MAY_HELP.has(msg.code) && !j.triedHelper) {
+    // Try once with the helper. If it is not installed, the first (plainer) error is the one the person sees.
+    j.triedHelper = true; j.local = false; j.firstError = { code: msg.code, message: msg.message };
+    j.state = "queued"; j.done = 0; j.total = null; j.base = 0; j.cur = 0; j.curTotal = null;
+    loadSettings().then((s) => launch(j, s)).then(flush);
+    return;
+  }
+  if (j?.firstError && msg.type === "error" && msg.code === "no_helper") Object.assign(msg, j.firstError);
   if (!j || !applyMessage(j, msg)) return;
   if (FINISHED.has(j.state)) flush(); else scheduleFlush();
-});
+}
+onHelperMessage(onMessage);
+onEngineMessage(onMessage);
+
 
 function siteOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
 }
 
 function launch(job, settings) {
+  if (job.local) return startLocal(job, settings);
   try {
     startJob(job.id, {
       url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined, playlist: job.playlist || undefined,
@@ -57,7 +75,8 @@ function launch(job, settings) {
       cookies: (!EDITION.store && settings.ytCookies) || undefined, nativeMkv: job.nativeMkv || undefined,
     });
   } catch (e) {
-    applyMessage(job, { type: "error", code: e.code || "no_helper", message: e.message });
+    const first = job.firstError; // the built in saver failed first and the helper is not there: say what went wrong in the first place
+    applyMessage(job, { type: "error", code: first?.code || e.code || "no_helper", message: first?.message || e.message });
   }
 }
 
@@ -82,6 +101,8 @@ export async function download({ item, mode, height, info, playlist, items }) {
   job.convert = job.kind === "recode";
   job.nativeMkv = mode === "mkv" && job.kind === "original"; // the site has its own MKV: that file is saved as it is
   if (job.convert && job.expectedDl) job.expected = job.expectedDl; // while it downloads the card counts what is really coming down
+  // Plain files, HLS and DASH are saved by the extension itself. Page addresses, playlists and other stream types need the helper.
+  if (canSaveLocally(item.kind) && !playlist) Object.assign(job, { local: true, src: item.kind, mime: item.mime || "", ext: fileExtOf(item.url, item.mime), duration: item.duration || info?.duration || null });
   jobs.unshift(job);
   launch(job, settings);
   await flush();
@@ -97,7 +118,7 @@ export async function cancel(id) {
   await ready;
   const j = jobs.find((x) => x.id === id);
   if (!j || FINISHED.has(j.state)) return;
-  cancelJob(id);
+  if (j.local) cancelLocal(id); else cancelJob(id);
   // If the helper never answers (it died), do not leave the card spinning.
   setTimeout(() => { if (!FINISHED.has(j.state)) { applyMessage(j, { type: "cancelled" }); flush(); } }, 6000);
 }
@@ -106,14 +127,14 @@ export async function pause(id) {
   await ready;
   const j = jobs.find((x) => x.id === id);
   if (!j || !["running", "converting", "queued"].includes(j.state)) return;
-  pauseJob(id);
+  if (j.local) pauseLocal(id); else pauseJob(id);
 }
 
 export async function resume(id) {
   await ready;
   const j = jobs.find((x) => x.id === id);
   if (!j || j.state !== "paused") return;
-  resumeJob(id);
+  if (j.local) resumeLocal(id); else resumeJob(id);
 }
 
 /** One video of a playlist: skip it, or put a skipped or failed one back in line. */
@@ -129,7 +150,7 @@ export async function retry(id) {
   const old = jobs.find((x) => x.id === id);
   if (!old || !FINISHED.has(old.state) || old.state === "done") return null;
   jobs = jobs.filter((x) => x !== old);
-  return download({ item: { url: old.url, referer: old.referer, title: old.title, pageUrl: old.referer || old.url, site: old.site, poster: old.thumb },
+  return download({ item: { url: old.url, referer: old.referer, title: old.title, pageUrl: old.referer || old.url, site: old.site, poster: old.thumb, kind: old.src, mime: old.mime },
     mode: old.mode, height: old.height, playlist: old.playlist, items: old.items?.map(({ i, t, u, d }) => ({ i, t, u, d })) });
 }
 
@@ -151,5 +172,12 @@ export async function openJob(id, reveal) {
   await ready;
   const j = jobs.find((x) => x.id === id);
   if (!j || j.state !== "done" || !j.path) throw Object.assign(new Error("No file for this download."), { code: "gone" });
+  if (j.local) { // saved by Chrome's own downloader: Chrome opens or shows it
+    if (!Number.isInteger(j.dlId)) throw Object.assign(new Error("No file for this download."), { code: "gone" });
+    const [d] = await chrome.downloads.search({ id: j.dlId });
+    if (!d || !d.exists) throw Object.assign(new Error("That file is not in your Downloads folder any more."), { code: "gone" });
+    if (reveal) chrome.downloads.show(j.dlId); else chrome.downloads.open(j.dlId);
+    return { type: "ok" };
+  }
   return openPath(j.path, reveal);
 }

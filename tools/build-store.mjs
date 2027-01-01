@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(root, "extension", "manifest.json"), "utf8"));
 const version = manifest.version;
+if (!existsSync(join(root, "extension", "vendor", "ffmpeg", "ffmpeg-core.wasm"))) { console.error("ffmpeg-core.wasm is missing. Run: node tools/fetch-ffmpeg-core.mjs"); process.exit(1); }
 const work = mkdtempSync(join(tmpdir(), "avs-store-"));
 const stage = join(work, "extension");
 try {

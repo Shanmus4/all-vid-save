@@ -1,6 +1,7 @@
 // Packs the two download-and-go zips for GitHub Releases: one for macOS, one for Windows.
 // Run: node tools/build-release.mjs      Output in dist/ (not in git): all-vid-save-macos-<version>.zip, all-vid-save-windows-<version>.zip
-// Each zip holds the GitHub edition of the extension, the helper, that system's installer and a START HERE note.
+// all-vid-save-extension-<version>.zip is the main download: only the extension, no helper, no installer. It saves plain files, HLS and DASH by itself.
+// The macOS and Windows zips add the optional helper (yt-dlp and ffmpeg) with a double click installer, for YouTube and sites whose player hides the video.
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync, chmodSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -9,9 +10,23 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const version = JSON.parse(readFileSync(join(root, "extension", "manifest.json"), "utf8")).version;
+if (!existsSync(join(root, "extension", "vendor", "ffmpeg", "ffmpeg-core.wasm"))) { console.error("ffmpeg-core.wasm is missing. Run: node tools/fetch-ffmpeg-core.mjs"); process.exit(1); }
 
 const START = {
-  macos: `All Vid Save ${version} for Mac
+  extension: `All Vid Save ${version}
+
+1. Unzip this file and keep the folder somewhere you will not delete.
+2. In Chrome open chrome://extensions and switch on Developer mode (top right).
+3. Click Load unpacked and pick the unzipped folder.
+4. Pin All Vid Save from the puzzle icon, open a page with a video and press play, then click the icon.
+
+Nothing else to install. It saves plain video files and HLS or DASH streams by itself.
+YouTube and sites whose player hides the video need the optional helper: get the Mac or Windows zip from the same Releases page.
+Full guide: https://github.com/Shanmus4/all-vid-save#readme
+`,
+  macos: `All Vid Save ${version} for Mac (with the optional helper)
+
+This zip is for YouTube and sites whose player hides the video. For everything else the plain extension zip is enough.
 
 1. Double click "Install on Mac.command".
    If the Mac says it cannot be opened: right click the file, choose Open, then Open again.
@@ -20,7 +35,9 @@ const START = {
 
 Full guide, troubleshooting and removal: https://github.com/Shanmus4/all-vid-save#readme
 `,
-  windows: `All Vid Save ${version} for Windows
+  windows: `All Vid Save ${version} for Windows (with the optional helper)
+
+This zip is for YouTube and sites whose player hides the video. For everything else the plain extension zip is enough.
 
 1. Double click "Install on Windows.bat" and type 1.
    If Windows shows a blue "protected your PC" box: click More info, then Run anyway.
@@ -42,6 +59,16 @@ const PER_OS = {
 const work = mkdtempSync(join(tmpdir(), "avs-release-"));
 try {
   mkdirSync(join(root, "dist"), { recursive: true });
+  {
+    const stage = join(work, "extension", "AllVidSave-extension");
+    mkdirSync(stage, { recursive: true });
+    cpSync(join(root, "extension"), join(stage, "extension"), { recursive: true });
+    writeFileSync(join(stage, "START HERE.txt"), START.extension);
+    const out = join(root, "dist", `all-vid-save-extension-${version}.zip`);
+    if (existsSync(out)) rmSync(out);
+    execFileSync("zip", ["-X", "-r", "-q", out, "AllVidSave-extension"], { cwd: join(work, "extension") });
+    console.log(`Wrote ${relative(root, out)}`);
+  }
   for (const [os, spec] of Object.entries(PER_OS)) {
     const top = `AllVidSave-${os}`;
     const stage = join(work, os, top);

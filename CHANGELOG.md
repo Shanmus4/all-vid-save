@@ -2,6 +2,17 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.0
+
+- New: the extension saves by itself. No helper, yt-dlp or ffmpeg install is needed for plain video and sound files, HLS streams (also with a plain AES-128 key) and DASH streams, saved as MP4, MKV, MP3 or M4A. The pieces are fetched by the extension and joined or converted with ffmpeg.wasm, which runs in the browser from a copy that ships inside the extension (`extension/vendor/ffmpeg`, nothing is loaded from the internet).
+- The helper is now optional. It is used for YouTube and other sites whose player hides the video address, for playlists, and as a second try when the built in saver fails or the video is over about 500 MB.
+- Some sites only give video to requests that come from their own page. While a save runs, a temporary in memory rule sets Referer for that video's own hosts only, and is removed at the end.
+- Files are saved with Chrome's own downloader into `Downloads/AllVidSave/<site>/`. Play and Show in folder use Chrome's download list.
+- New permissions: `downloads`, `downloads.open`, `offscreen`, `declarativeNetRequest`. The extension's content security policy adds `wasm-unsafe-eval`, which WebAssembly needs.
+- New download: `all-vid-save-extension-<version>.zip`, the extension alone. The Mac and Windows zips are now the optional helper bundles.
+- Tested in a real Chromium with generated clips: plain MP4 and WebM, HLS (with separate sound), encrypted HLS, DASH, MP3 and M4A, a 400 MB file, pause then cancel, a missing video, a real page with a video tag and a stream. `node tests/e2e/run.mjs`.
+- The zips are about 10 MB bigger because of ffmpeg.wasm.
+
 ## 0.6.0
 
 - New: one download per system. The Releases page now has `all-vid-save-macos-<version>.zip` and `all-vid-save-windows-<version>.zip`. Each holds the extension, the helper and an installer you double click. The installer downloads yt-dlp, ffmpeg and deno from their official sites, checks each against its published checksum and keeps everything in your own user folder. No Homebrew, no Terminal, no administrator password. On Windows it also keeps a private copy of Python for the helper. `node tools/build-release.mjs` packs both.
