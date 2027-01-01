@@ -3,7 +3,7 @@ import { h, icon, send, toast } from "./dom.js";
 import { dropdown } from "./menu.js";
 import { ABOUT } from "../src/about.js";
 import { EDITION } from "../src/edition.js";
-import { INFO_KEY, clearFolder, pickFolder, pickErrorText, popupSurvivesFolderWindow } from "../src/folder.js";
+import { INFO_KEY, clearFolder, pickFolder, pickErrorText } from "../src/folder.js";
 
 const QUALITY = [[1080, "1080p (recommended)"], [720, "720p"], [480, "480p"], [360, "360p"], [2160, "4K (2160p)"], [1440, "1440p"], [0, "Highest available"]];
 const FORMAT = [["auto", "Same as the website (recommended)"], ["video", "Video (MP4)"], ["mkv", "Video (MKV)"], ["mp3", "Audio (MP3)"], ["m4a", "Audio (M4A)"]];
@@ -27,14 +27,9 @@ export async function renderSettings(root, settings, { onChange }) {
   const where = h("p", { class: "hint-text where", id: "set-where" });
   const pickBtn = h("button", { class: "btn", type: "button", id: "set-pick", onclick: pickNow });
   const resetBtn = h("button", { class: "btn small ghost", type: "button", id: "set-reset", hidden: true, onclick: async () => { await clearFolder(); showWhere(); } });
-  // Finder or Explorer opens right here. On a Mac with Chrome 154 or newer Chrome closes this popup when that window closes
-  // (Cancel too), so the small window opens instead and does the choosing (see popupSurvivesFolderWindow).
+  // Finder or Explorer opens right here, always. (Known Chrome bug on a Mac with Stage Manager on: Chrome may close the popup
+  // when that window closes, and the choice is lost. No extra window is opened for it: it would pop up on Cancel too.)
   async function pickNow() {
-    if (!popupSurvivesFolderWindow()) {
-      await chrome.windows.create({ url: chrome.runtime.getURL("folder/choose.html"), type: "popup", width: 420, height: 260 });
-      window.close();
-      return;
-    }
     try { await pickFolder(); } catch (e) { if (e?.name !== "AbortError") toast(pickErrorText(e)); }
   }
   async function showWhere() {

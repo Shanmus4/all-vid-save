@@ -37,16 +37,6 @@ export async function pickFolder() {
   return handle;
 }
 
-/**
- * Chrome on a Mac (version 154 and newer) closes the toolbar popup when a Finder window opened from it closes, on Cancel too,
- * so a choice made there is lost. There the folder is chosen in a small window instead (folder/choose.html), which stays open.
- * shortcut: a version check, not a test of the bug. Replace when Chromium issue 570122817 is fixed.
- */
-export function popupSurvivesFolderWindow(ua = globalThis.navigator?.userAgent || "") {
-  const major = Number(/Chrome\/(\d+)/.exec(ua)?.[1]);
-  return !(/Macintosh/.test(ua) && major >= 154);
-}
-
 export function pickErrorText(e) {
   return e?.name === "SecurityError"
     ? "Chrome does not allow that folder. Pick a folder inside it (for example a new one)."

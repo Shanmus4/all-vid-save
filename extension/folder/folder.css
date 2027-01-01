@@ -1,4 +1,4 @@
-/* Small windows opened by the extension (folder picker, player). Colours, type and buttons come from popup.css. */
+/* Small windows opened by the extension (the player). Colours, type and buttons come from popup.css. */
 body.page { width: auto; height: auto; min-height: 100vh; padding: var(--inset); overflow: auto; }
 body.page .shell { min-height: calc(100vh - 2 * var(--inset)); }
 .inner { display: flex; flex-direction: column; gap: var(--s4); align-items: flex-start; padding: var(--s5); }

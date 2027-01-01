@@ -2,13 +2,13 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
-## 0.7.4
+## 0.7.5
 
-- **Cancel no longer opens a window.** Pressing Cancel in Finder or Explorer just closes it. The old safety window only opens now on a Mac with Chrome 154 or newer, where Chrome itself closes the popup when the Finder window closes (a Chrome bug), because the popup could not keep the choice there.
+- **Choose folder always opens Finder or Explorer directly.** The small "Choose a folder" window is gone. 0.7.4 opened it on every Mac with Chrome 154 or newer, which was wrong for Macs where the popup stays open. Known Chrome bug (issue 570122817): on a Mac with Stage Manager on, Chrome can close the popup when the Finder window closes; if that happens, open Settings and choose the folder again.
 
 ## 0.7.3
 
-- **Choose folder** now opens Finder or Explorer straight from the popup, with no extra window. (Changed in 0.7.4.)
+- **Choose folder** now opens Finder or Explorer straight from the popup, with no extra window. (The small window was removed in 0.7.5.)
 - **Updating is one step.** Run the same installer again (no menu to answer). It skips the big downloads when the tools are already there, and the extension reloads itself within a few minutes, because the helper tells it a newer version is on disk. Plain extension zip users still press the reload arrow.
 - The Windows installer no longer asks 1, 2 or 3. Removing is its own file: `Remove from Windows.bat`, and `Remove from Mac.command` on the Mac.
 - The installers end with a short note: the extension folder, what to do the first time, and that updating needs nothing.
