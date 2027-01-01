@@ -58,10 +58,10 @@ def handle(msg, send, jobs):
                     validate.validate_mode(msg.get("mode", "video")),
                     validate.validate_height(msg.get("height")),
                     str(msg.get("title") or "video")[:300],
-                    str(msg.get("folder") or validate.DEFAULT_FOLDER)[:100],
+                    validate.DEFAULT_FOLDER,
                     str(msg.get("site") or "")[:100] if msg.get("bySite") else None,
                     msg.get("playlist") is True)
-            jobs.download(*args, items=_items(msg.get("items")), cookies=msg.get("cookies") is True, native_mkv=msg.get("nativeMkv") is True)
+            jobs.download(*args, items=_items(msg.get("items")), playlist_folder=msg.get("playlistFolder") is not False, cookies=msg.get("cookies") is True, native_mkv=msg.get("nativeMkv") is True)
         elif kind == "pause":
             jobs.pause(validate.validate_job_id(msg.get("id")))
         elif kind == "resume":

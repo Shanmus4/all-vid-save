@@ -111,6 +111,13 @@ class PathTests(unittest.TestCase):
             f.write_bytes(b"x")
             self.assertEqual(v.inside_downloads(str(f)) is not None, ok, name)
 
+    def test_unique_base_for_a_playlist_without_its_own_folder(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            self.assertEqual(v.unique_base(d, "Mix", numbered=True), "Mix")
+            (d / "Mix - 001 - One.mp4").write_bytes(b"x")
+            self.assertEqual(v.unique_base(d, "Mix", numbered=True), "Mix (2)")
+
     def test_unique_base(self):
         d = Path(self.tmp.name)
         self.assertEqual(v.unique_base(d, "clip"), "clip")

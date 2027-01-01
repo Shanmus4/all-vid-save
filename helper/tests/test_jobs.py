@@ -166,6 +166,15 @@ class PauseSkipTests(unittest.TestCase):
         folder = Path(self.tmp.name) / "AllVidSave" / "My list"
         self.assertEqual([p.name for p in folder.iterdir()], ["001 - One.mp4"])
 
+    def test_playlist_without_its_own_folder_numbers_files_in_the_site_folder(self):
+        items = [(1, "One", "https://example.com/1"), (2, "Two", "https://example.com/2")]
+        t = self._start("p5", "https://example.com/list", None, "video", None, "Mix", "AllVidSave", None, True, items=items, playlist_folder=False)
+        self.assertTrue(self._wait_for("done"))
+        t.join(timeout=5)
+        names = sorted(p.name for p in (Path(self.tmp.name) / "AllVidSave").iterdir() if p.is_file())
+        self.assertEqual(names, ["Mix - 001 - One.mp4", "Mix - 002 - Two.mp4"])
+        self.assertEqual([e for e in self.events if e.get("type") == "done"][0]["count"], 2)
+
     def test_playlist_shows_the_video_it_is_on(self):
         items = [(1, "One", "https://example.com/1")]
         t = self._start("p4", "https://example.com/list", None, "video", None, "L", "AllVidSave", None, True, items=items)

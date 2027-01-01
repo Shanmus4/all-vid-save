@@ -35,11 +35,16 @@ export async function startLocal(job, settings) {
     await ensurePage();
     await toPage({ type: "start", id: job.id, spec: {
       url: job.url, referer: job.referer || null, kind: job.src, mode: job.mode, height: job.height ?? null,
-      ext: job.ext || "", size: job.expected || null, duration: job.duration || null, bySite: settings.bySite, folder: settings.folder } });
+      ext: job.ext || "", size: job.expected || null, duration: job.duration || null, bySite: settings.bySite, title: job.title, site: job.site, askWhere: settings.askWhere } });
   } catch (e) {
     dropMeta(job.id);
     emit({ id: job.id, type: "error", code: "failed", message: "The built in saver could not start. Reload the extension and try again." });
   }
+}
+/** Ask the saver page to open the picked folder and keep it open (so Chrome keeps the permission while a save runs). */
+export async function holdFolder() {
+  await ensurePage();
+  return (await toPage({ type: "hold" })) || { access: "none" };
 }
 export const pauseLocal = (id) => toPage({ type: "pause", id });
 export const resumeLocal = (id) => toPage({ type: "resume", id });
@@ -68,7 +73,7 @@ async function saveFile({ id, url, ext, size }) {
   const m = meta.get(id);
   if (!m) return { ok: false, code: "failed", message: "This save was already stopped." };
   const settings = await loadSettings();
-  const filename = savePath({ folder: settings.folder, site: m.site, bySite: settings.bySite, title: m.title, ext });
+  const filename = savePath({ site: m.site, bySite: settings.bySite, title: m.title, ext });
   let dlId;
   try {
     dlId = await chrome.downloads.download({ url, filename, conflictAction: "uniquify", saveAs: settings.askWhere });

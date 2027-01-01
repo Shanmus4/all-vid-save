@@ -8,7 +8,7 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 3. Video inside a player that hides its address (blob): one "page" card. yt-dlp works out the real video from the page address.
 4. Audio only: choose MP3 or M4A. Video option is disabled for audio only items; audio options are disabled for silent clips.
 5. Open the Downloads tab: progress, speed, time left, Cancel, then Play and Show in folder when done.
-6. Settings: folder name, default quality, default format, folder per site, toolbar number. Saved at once.
+6. Settings: save location (picked in Finder or Explorer), ask each time, folder per site (off), folder per playlist (on), default quality and format, toolbar number. Saved at once.
 7. Move to another page or tab: the list follows that tab only. Nothing is kept from the old page.
 
 ## Edge cases covered
@@ -20,6 +20,9 @@ Contract. Inputs: extension/, helper/, tests/. Do not load: downloaded media, ke
 | YouTube chunk requests | Ignored, the page card handles it |
 | Copy protected (DRM), login, live, playlist | Refused with a plain message, no download starts |
 | Same video pressed twice | Second press is blocked as a duplicate |
+| Picked folder (0.7.2): access ended after a restart | Pressing Save asks Chrome to allow it again; if refused, the video saves to Downloads and the card says so |
+| Picked folder: Play | Small player tab reads the file back; Show in folder is hidden (Chrome does not know the path) |
+| Picked folder with the optional helper | The helper cannot see it and saves to Downloads/AllVidSave |
 | Helper missing (0.7.0) | No banner. Plain files, HLS and DASH save without it. Page, embed and playlist cards show a calm note that they need the optional helper |
 | Video over about 500 MB, or the built in saver fails (toobig, ffmpeg, unsupported, failed) | Tried once more with the helper if installed, otherwise the first error is shown |
 | HLS with SAMPLE-AES or a non identity key format, DASH with ContentProtection | Refused as copy protected, nothing saved |

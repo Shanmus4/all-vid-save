@@ -1,5 +1,6 @@
 // "This page" tab: one card per video found on the open page.
 import { h, button, emptyState, icon, send, toast } from "./dom.js";
+import { loadFolder, folderAccess, allowFolder } from "../src/folder.js";
 import { formatBytes, formatDuration, isHttp, betterTitle, tagOf, kindOf, kindWord, siteFormat } from "../src/media.js";
 import { EDITION } from "../src/edition.js";
 import { pickHeight } from "../src/settings.js";
@@ -170,10 +171,19 @@ export function createCard(card, settings, onAdded, onChange, onOpenDownloads) {
       onChange: (v) => { state.height = Number(v); draw(); } }).el;
   }
 
+  // Saving is a click, so it is the moment Chrome may ask again for the folder that was picked earlier (it forgets after a restart).
+  async function wakeFolder() {
+    const root = await loadFolder();
+    if (!root) return;
+    await send("holdFolder").catch(() => {}); // the saver page opens the same folder first, so Chrome keeps the permission after this popup closes
+    if ((await folderAccess(root)) !== "granted") await allowFolder(root);
+  }
+
   async function save() {
     if (state.busy || state.dead) return;
     state.busy = true; draw();
     try {
+      await wakeFolder();
       const isList = !!state.info?.playlist;
       const wantsVideo = VIDEO_MODES.includes(state.mode);
       // a playlist has no quality list: use the saved default (0 = best), so every item gets the same rule

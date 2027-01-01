@@ -150,9 +150,12 @@ def inside_downloads(path):
     return real
 
 
-def unique_base(directory, base, folder=False):
-    """base, or 'base (2)' ... so a new download never replaces a file (or, for a playlist, a folder)."""
+def unique_base(directory, base, folder=False, numbered=False):
+    """base, or 'base (2)' ... so a new download never replaces a file (or, for a playlist, a folder).
+    numbered: a playlist without its own folder, whose files are named "base - 001 - title"."""
     def taken(name):
+        if numbered:
+            return any(directory.glob(glob_escape(name) + " - *"))
         if folder:
             return (directory / name).exists()
         return any(directory.glob(glob_escape(name) + ".*"))

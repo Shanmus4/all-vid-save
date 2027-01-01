@@ -77,7 +77,7 @@ class Jobs:
         self._send({"id": req_id, "type": "info", "info": summary})
 
     # ---- download ----------------------------------------------------
-    def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False, items=None, cookies=False, native_mkv=False):
+    def download(self, job_id, url, referer, mode, height, title, folder, site, playlist=False, items=None, cookies=False, native_mkv=False, playlist_folder=True):
         """items (playlist only): [(number, title, address)]. With items each video is its own download, so it can be
         paused or skipped alone. Without them the whole playlist runs as one yt-dlp process."""
         if ytdlp.is_drm_site(url):
@@ -99,13 +99,14 @@ class Jobs:
             if shutil.disk_usage(out_dir).free < MIN_FREE_BYTES:
                 return self._fail(job_id, "disk", "Less than 300 MB free on this Mac.")
             with self._lock:
-                base = validate.unique_base(out_dir, validate.clean_name(title, "playlist" if playlist else "video"), folder=playlist)
+                as_list = playlist and bool(items) and not playlist_folder  # the items go straight into the folder, named "title - 001 - video"
+                base = validate.unique_base(out_dir, validate.clean_name(title, "playlist" if playlist else "video"), folder=playlist and not as_list, numbered=as_list)
                 while base in self._reserved:
                     base += "_"
                 self._reserved.add(base)
             tmp = Path(tempfile.mkdtemp(prefix=".avs-", dir=out_dir))
             if playlist and items:
-                self._run_items(job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer, cookies)
+                self._run_items(job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer, cookies, own_folder=playlist_folder)
                 return
             done_file = tmp / "done.txt"
             cmd = ytdlp.download_cmd(exe, url, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
@@ -171,7 +172,7 @@ class Jobs:
         return True
 
     # A playlist with known addresses: one video at a time, each its own process.
-    def _run_items(self, job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer, cookies=False):
+    def _run_items(self, job_id, unit, exe, items, tmp, out_dir, base, mode, height, referer, cookies=False, own_folder=True):
         with self._lock:
             state = self._lists[job_id] = {n: "queued" for n, _t, _u in items}
         count = len(items)
@@ -195,7 +196,8 @@ class Jobs:
             except validate.InvalidInput:
                 mark(todo, "error", message="This video's address was not usable.")
                 continue
-            stem = "%s/%03d - %s" % (base, todo, validate.clean_name(titles[todo], "video")[:100])
+            stem = ("%s/%03d - %s" if own_folder else "%s - %03d - %s") % (base, todo, validate.clean_name(titles[todo], "video")[:100])
+            where, leaf = (out_dir / base, stem.split("/", 1)[1]) if own_folder else (out_dir, stem)
             done_file = tmp / ("done-%d.txt" % todo)
             cmd = ytdlp.download_cmd(exe, address, mode=mode, height=height, out_dir=out_dir, tmp_dir=tmp,
                                      base=stem, done_file=done_file, referer=referer, playlist=False, cookies=cookies)
@@ -204,7 +206,7 @@ class Jobs:
             if status == "cancelled":
                 break
             if status == "skipped":
-                self._remove_leftovers(out_dir / base, stem.split("/", 1)[1])
+                self._remove_leftovers(where, leaf)
                 mark(todo, "skipped")
                 continue
             paths = self._final_paths(done_file) if status == "ok" else []
@@ -218,7 +220,7 @@ class Jobs:
                 if after == "cancelled":
                     break
                 if after == "skipped":
-                    self._remove_leftovers(out_dir / base, stem.split("/", 1)[1])
+                    self._remove_leftovers(where, leaf)
                     mark(todo, "skipped")
                     continue
             if paths:
@@ -228,7 +230,7 @@ class Jobs:
             else:
                 code, msg = ytdlp.classify_error("\n".join(errs[-12:])) if status == "failed" else ("failed", "The file is missing.")
                 last_error = (code, msg)
-                self._remove_leftovers(out_dir / base, stem.split("/", 1)[1])
+                self._remove_leftovers(where, leaf)
                 mark(todo, "error", message=msg, code=code)
         if self._is_cancelled(job_id):
             return self._send({"id": job_id, "type": "cancelled"})
@@ -238,7 +240,7 @@ class Jobs:
             if everything_skipped:
                 return self._send({"id": job_id, "type": "cancelled"})
             return self._fail(job_id, *(last_error or ("failed", "The download failed.")))
-        self._send({"id": job_id, "type": "done", "path": str(files[0]), "name": files[0].parent.name,
+        self._send({"id": job_id, "type": "done", "path": str(files[0]), "name": files[0].parent.name if own_folder else base,
                     "size": sum(sizes.values()), "count": len(files)})
 
     # Conversion after the download, only when the file is not already what the user chose:

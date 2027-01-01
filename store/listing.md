@@ -27,7 +27,7 @@ WHAT YOU GET
 - Playlists: save a whole playlist, up to 200 videos, into one folder
 - Pause, continue and cancel; play the file or show it in its folder
 - A short silent preview when you hover a card
-- Your own folder name, default quality and default format
+- Where to save, default quality and default format
 
 WHAT YOU NEED (macOS only for now)
 Saving happens inside the extension: plain video and sound files, HLS and DASH streams are fetched and joined (or converted to MP4, MKV, MP3 or M4A) by a copy of ffmpeg that runs in the browser. Nothing else to install. Sites whose player hides the video address can use an optional helper program, described on the project page: https://github.com/Shanmus4/all-vid-save .

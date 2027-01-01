@@ -54,6 +54,7 @@ test("file names are safe on Mac and Windows", () => {
   assert.equal(cleanName("Movie. ", "x"), "Movie");
   assert.equal(cleanName(null, "video"), "video");
   assert.ok(new TextEncoder().encode(cleanName("日本語".repeat(100), "x")).length <= 150);
-  assert.equal(savePath({ folder: "AllVidSave", site: "Example.org", bySite: true, title: "My clip", ext: "mp4" }), "AllVidSave/example.org/My clip.mp4");
-  assert.equal(savePath({ folder: "../x", site: "a/b", bySite: false, title: "t", ext: "mkv" }), "x/t.mkv");
+  assert.equal(savePath({ site: "Example.org", bySite: true, title: "My clip", ext: "mp4" }), "AllVidSave/example.org/My clip.mp4");
+  assert.equal(savePath({ site: "a/b", bySite: false, title: "../t", ext: "mkv" }), "AllVidSave/t.mkv"); // a title can never climb out of the folder
+  assert.equal(savePath({ site: "a/b", bySite: true, title: "t", ext: "mkv" }), "AllVidSave/ab/t.mkv");
 });

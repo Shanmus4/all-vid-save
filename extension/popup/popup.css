@@ -277,3 +277,5 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s3) var(--s4) va
 .about .ver { color: var(--muted); font-size: 12px; }
 .about .links { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
 .about a.btn { text-decoration: none; }
+.field .row-btns { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.field .where { font-weight: 600; color: var(--ink); }

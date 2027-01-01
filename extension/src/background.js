@@ -119,6 +119,7 @@ const handlers = {
   open: ({ id }) => dl.openJob(id, false),
   reveal: ({ id }) => dl.openJob(id, true),
   hello: () => hello(),
+  holdFolder: () => holdFolder(),
   settings: () => loadSettings(),
   saveSettings: ({ settings }) => saveSettings(settings),
 };

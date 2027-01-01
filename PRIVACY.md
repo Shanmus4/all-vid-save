@@ -11,7 +11,7 @@ All Vid Save does not collect your data and has no server. This page says exactl
 This stays on your computer. It is held in memory while you browse and is dropped when you close the tab.
 
 ## What is stored
-- Your settings (folder name, default quality and format, two switches), and the list of your recent downloads (title, site, size, state). These are kept in Chrome's own extension storage on your computer. Removing the extension removes them.
+- Your settings (default quality and format, a few switches, and the folder you picked: Chrome keeps a permission handle to it, not its path), and the list of your recent downloads (title, site, size, state). These are kept in Chrome's own extension storage on your computer. Removing the extension removes them.
 
 ## What leaves your computer
 - Nothing is sent to the developer or to any analytics, advertising or tracking service.
@@ -28,7 +28,7 @@ No personal information, no account details, no cookies, no browsing history is 
 | webRequest | To notice video files and streams as a page loads them. |
 | webNavigation | To start a fresh list when you open a new page. |
 | scripting | To read the open page's video tags and details when you open the window. |
-| storage | To keep your settings and your recent downloads list. |
+| storage | To keep your settings, your recent downloads list and the folder you picked. |
 | nativeMessaging | To talk to the optional helper program on your computer that saves YouTube and other sites whose player hides the video. |
 | downloads | To save the finished video into your Downloads folder, and to open it or show it in its folder. |
 | offscreen | To run the built in saver (it joins and converts video with ffmpeg in the browser) in a hidden page that can hold big files. |

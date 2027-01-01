@@ -3,6 +3,7 @@ import { h, icon, send, toast } from "./dom.js";
 import { dropdown } from "./menu.js";
 import { ABOUT } from "../src/about.js";
 import { EDITION } from "../src/edition.js";
+import { INFO_KEY, clearFolder } from "../src/folder.js";
 
 const QUALITY = [[1080, "1080p (recommended)"], [720, "720p"], [480, "480p"], [360, "360p"], [2160, "4K (2160p)"], [1440, "1440p"], [0, "Highest available"]];
 const FORMAT = [["auto", "Same as the website (recommended)"], ["video", "Video (MP4)"], ["mkv", "Video (MKV)"], ["mp3", "Audio (MP3)"], ["m4a", "Audio (M4A)"]];
@@ -22,8 +23,20 @@ export async function renderSettings(root, settings, { onChange }) {
     } catch (e) { toast(e.message); }
   };
 
-  const folder = h("input", { type: "text", id: "set-folder", value: s.folder, maxlength: "60", autocomplete: "off", spellcheck: "false" });
-  folder.addEventListener("change", async () => { await commit({ folder: folder.value }); folder.value = s.folder; });
+  // Where videos go: a folder picked in Finder or Explorer (kept by the extension), else Downloads/AllVidSave.
+  const where = h("p", { class: "hint-text where", id: "set-where" });
+  const pickBtn = h("button", { class: "btn", type: "button", id: "set-pick", onclick: () => chrome.windows.create({ url: chrome.runtime.getURL("folder/choose.html"), type: "popup", width: 420, height: 260 }) });
+  const resetBtn = h("button", { class: "btn small ghost", type: "button", id: "set-reset", hidden: true, onclick: async () => { await clearFolder(); showWhere(); } });
+  async function showWhere() {
+    const { [INFO_KEY]: info } = await chrome.storage.local.get(INFO_KEY);
+    where.textContent = info?.name ? info.name : "Downloads / AllVidSave";
+    pickBtn.replaceChildren(icon("folder"), info?.name ? "Change folder" : "Choose folder");
+    resetBtn.textContent = "Use Downloads"; resetBtn.hidden = !info?.name;
+  }
+  chrome.storage.onChanged.addListener((c, a) => { if (a === "local" && c[INFO_KEY]) showWhere(); });
+  showWhere();
+  const locationField = () => h("div", { class: "field" }, h("span", { class: "lbl", text: "Save to" }), where,
+    h("div", { class: "row-btns" }, pickBtn, resetBtn));
   const select = (id, opts, value, key, numeric, label) => dropdown({ id, label, value, cls: "wide",
     options: opts.map(([v, t]) => ({ value: v, label: t })), onChange: (v) => commit({ [key]: numeric ? Number(v) : v }) }).el;
   const check = (id, label, hint, key) => h("div", { class: "field" },
@@ -40,15 +53,12 @@ export async function renderSettings(root, settings, { onChange }) {
   root.replaceChildren(
     h("div", { class: "set-head" }, h("h2", { text: "Settings" }), saved),
     h("div", { class: "card" },
-      h("div", { class: "field" }, h("label", { for: "set-folder", text: "Folder name" }), folder,
-        h("p", { class: "hint-text", text: "A folder inside Chrome's download folder." })),
-      check("set-ask", "Ask where to save each video", "Chrome shows its save window each time, so you can pick any folder. Applies to videos the extension saves itself; videos saved by the optional helper go to Downloads.", "askWhere"),
-      h("div", { class: "field" }, h("span", { class: "lbl", text: "Download folder" }),
-        h("p", { class: "hint-text", text: "To move everything to another drive or folder for good, change it in Chrome's own settings." }),
-        h("button", { class: "btn", type: "button", id: "set-chrome-dl", onclick: () => chrome.tabs.create({ url: "chrome://settings/downloads" }) }, icon("external"), "Open Chrome download settings")),
+      locationField(),
+      check("set-ask", "Ask where to save each video", "Chrome shows its save window for every video.", "askWhere"),
       h("div", { class: "field" }, h("label", { for: "set-quality", text: "Default quality" }), select("set-quality", QUALITY, s.quality, "quality", true, "Default quality")),
       h("div", { class: "field" }, h("label", { for: "set-format", text: "Default format" }), select("set-format", FORMAT, s.format, "format", false, "Default format")),
-      check("set-site", "A folder for each site", "Puts videos in a sub folder named after the site.", "bySite"),
+      check("set-site", "A folder for each site", "Videos go in a sub folder named after the site.", "bySite"),
+      check("set-list", "A folder for each playlist", "Off: videos go straight into the folder.", "playlistFolder"),
       check("set-badge", "Show a number on the toolbar icon", "Counts the videos found on the open page.", "badge"),
       ...(EDITION.store ? [] : [check("set-yt", "Use my Chrome sign-in for YouTube", "Off by default. YouTube sometimes asks this Mac to prove it is not a robot. With this on, YouTube addresses (and no other site) use the YouTube sign-in already in your Chrome, so that check passes. Your sign-in never leaves this Mac. macOS may ask once to allow it.", "ytCookies")])),
     h("div", { class: "card stacked" },

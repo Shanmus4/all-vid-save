@@ -1,7 +1,7 @@
 // Settings live in chrome.storage.local, inside the extension. Everything is checked on the way in.
 export const DEFAULTS = Object.freeze({
-  folder: "AllVidSave",   // inside Downloads
-  bySite: true,           // put each site in its own sub folder
+  bySite: false,          // put each site in its own sub folder
+  playlistFolder: true,   // a playlist gets its own folder (helper saves playlists)
   askWhere: false,        // show Chrome's save window for each video, so it can go to any folder (built in saver only)
   quality: 1080,          // 1080 | 720 | 480 | 360 | 0 (0 = highest available)
   format: "auto",         // auto (the format the website serves) | video (mp4) | mkv | mp3 | m4a
@@ -15,12 +15,9 @@ const FORMATS = ["auto", "video", "mkv", "mp3", "m4a"];
 export function cleanSettings(raw) {
   const s = { ...DEFAULTS };
   if (!raw || typeof raw !== "object") return s;
-  if (typeof raw.folder === "string") {
-    const f = raw.folder.replace(/[\x00-\x1f\x7f/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+/, "").slice(0, 60);
-    if (f) s.folder = f;
-  }
   if (typeof raw.bySite === "boolean") s.bySite = raw.bySite;
   if (typeof raw.askWhere === "boolean") s.askWhere = raw.askWhere;
+  if (typeof raw.playlistFolder === "boolean") s.playlistFolder = raw.playlistFolder;
   if (QUALITIES.includes(raw.quality)) s.quality = raw.quality;
   if (FORMATS.includes(raw.format)) s.format = raw.format;
   if (raw.v !== 2 && raw.format === "video") s.format = "auto"; // saved before "auto" existed: "video" was only the old default

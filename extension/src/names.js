@@ -12,9 +12,11 @@ export function cleanName(text, fallback, maxBytes = 150) {
   return t.replace(/[. ]+$/, "") || fallback;
 }
 
-/** The path Chrome's downloads API wants, inside the Downloads folder: Folder[/site]/Name.ext */
-export function savePath({ folder, site, bySite, title, ext }) {
-  const parts = [cleanName(folder, "AllVidSave", 60)];
+export const DEFAULT_FOLDER = "AllVidSave"; // inside Downloads, when no other folder was picked. Same name as helper/avs_helper/validate.py DEFAULT_FOLDER.
+
+/** The path Chrome's downloads API wants, inside the Downloads folder: AllVidSave[/site]/Name.ext */
+export function savePath({ site, bySite, title, ext }) {
+  const parts = [DEFAULT_FOLDER];
   if (bySite && site) parts.push(cleanName(String(site).toLowerCase().replace(/[^a-z0-9.-]/g, ""), "other", 60));
   parts.push(cleanName(title, "video") + "." + ext);
   return parts.join("/");

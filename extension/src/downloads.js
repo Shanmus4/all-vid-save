@@ -70,7 +70,7 @@ function launch(job, settings) {
   try {
     startJob(job.id, {
       url: job.url, referer: job.referer || undefined, mode: job.mode, height: job.height ?? undefined, playlist: job.playlist || undefined,
-      title: job.title, folder: settings.folder, bySite: settings.bySite, site: job.site,
+      title: job.title, bySite: settings.bySite, site: job.site, playlistFolder: settings.playlistFolder,
       items: job.items?.map(({ i, t, u }) => ({ i, t, u })),
       cookies: (!EDITION.store && settings.ytCookies) || undefined, nativeMkv: job.nativeMkv || undefined,
     });
@@ -172,6 +172,11 @@ export async function openJob(id, reveal) {
   await ready;
   const j = jobs.find((x) => x.id === id);
   if (!j || j.state !== "done" || !j.path) throw Object.assign(new Error("No file for this download."), { code: "gone" });
+  if (j.rel) { // saved into the folder the person picked: Chrome cannot open it by itself, so a small player tab reads it back
+    if (reveal) throw Object.assign(new Error("Open the folder you chose in Finder or Explorer."), { code: "gone" });
+    await chrome.tabs.create({ url: chrome.runtime.getURL("folder/play.html?job=" + encodeURIComponent(j.id)) });
+    return { type: "ok" };
+  }
   if (j.local) { // saved by Chrome's own downloader: Chrome opens or shows it
     if (!Number.isInteger(j.dlId)) throw Object.assign(new Error("No file for this download."), { code: "gone" });
     const [d] = await chrome.downloads.search({ id: j.dlId });

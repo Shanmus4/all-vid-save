@@ -121,19 +121,21 @@ test("formatters", () => {
 
 test("settings are cleaned", () => {
   assert.deepEqual(cleanSettings(null), DEFAULTS);
-  const s = cleanSettings({ folder: " ../..//My:Vids ", quality: 999, format: "exe", bySite: "yes", badge: false, ytCookies: true });
-  assert.equal(s.folder, "My Vids");
-  assert.ok(!/[\/\\:]/.test(s.folder) && !s.folder.startsWith("."));
+  const s = cleanSettings({ folder: "../x", quality: 999, format: "exe", bySite: "yes", badge: false, ytCookies: true });
+  assert.equal("folder" in s, false); // the folder is picked in Finder or Explorer now, not typed
   assert.equal(s.quality, 1080);
   assert.equal(s.format, "auto"); // junk falls back to the default
   assert.equal(cleanSettings({ format: "video" }).format, "auto"); // old default becomes "same as the website"
   assert.equal(cleanSettings({ format: "video", v: 2 }).format, "video"); // a choice made now is kept
   assert.equal(cleanSettings({ format: "mkv" }).format, "mkv");
-  assert.equal(s.bySite, true);
+  assert.equal(s.bySite, false); // "yes" is not a real true
+  assert.equal(cleanSettings(null).bySite, false); // off unless asked for
+  assert.equal(cleanSettings(null).playlistFolder, true); // on unless turned off
+  assert.equal(cleanSettings({ playlistFolder: false }).playlistFolder, false);
+  assert.equal(cleanSettings({ playlistFolder: "no" }).playlistFolder, true);
   assert.equal(s.badge, false);
   assert.equal(s.ytCookies, true);
   assert.equal(cleanSettings({ ytCookies: "yes" }).ytCookies, false); // off unless it is a real true
-  assert.equal(cleanSettings({ folder: "///" }).folder, "AllVidSave");
   assert.equal(cleanSettings(null).askWhere, false); // the save window is off unless asked for
   assert.equal(cleanSettings({ askWhere: true }).askWhere, true);
   assert.equal(cleanSettings({ askWhere: "yes" }).askWhere, false);

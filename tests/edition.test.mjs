@@ -75,3 +75,16 @@ test("the Windows installer pins the same Python as the launcher expects and onl
   const bat = readFileSync(new URL("../helper/run_helper.bat", import.meta.url), "utf8");
   assert.match(bat, /\.\.\\python\\python\.exe/);
 });
+
+test("both installers end by printing where the extension is and how to add or update it", () => {
+  for (const [file, say] of [["install_windows.ps1", /Say "\s+\$ExtDst"/], ["install_mac.sh", /say "\s+\$BASE\/extension"/]]) {
+    const text = readFileSync(new URL("../installer/" + file, import.meta.url), "utf8");
+    const end = text.slice(text.lastIndexOf("is ready."));
+    assert.match(end, say, file + " prints the extension folder");
+    assert.match(end, /FIRST TIME/, file + " has first time steps");
+    assert.match(end, /ALREADY ADDED BEFORE/, file + " has update steps");
+    assert.match(end, /reload arrow/, file + " says to press the reload arrow");
+  }
+  const bat = readFileSync(new URL("../installer/Install on Windows.bat", import.meta.url), "utf8");
+  assert.match(bat, /choice%"=="3"[\s\S]*-SkipTools/, "option 3 updates without downloading the tools");
+});

@@ -81,13 +81,8 @@ try {
   check("the ask-where-to-save setting is stored and switched off again", set0.askWhere === false && set1.askWhere === true, JSON.stringify({ before: set0.askWhere, after: set1.askWhere }));
   await ui.run("document.getElementById('btn-settings').click()");
   await sleep(500);
-  const panel = await ui.run("[!!document.getElementById('set-ask'), !!document.getElementById('set-chrome-dl')].join()");
-  check("Settings shows the save-window switch and the Chrome download settings button", panel === "true,true", panel);
-  const tabsBefore = await ui.run("chrome.tabs.query({}).then((t) => t.length)");
-  await ui.run("document.getElementById('set-chrome-dl').click()");
-  await sleep(1000);
-  const tabsAfter = await ui.run("chrome.tabs.query({}).then((t) => t.length)");
-  check("the button opens a new tab (Chrome's download settings)", tabsAfter === tabsBefore + 1, tabsBefore + " -> " + tabsAfter);
+  const panel = await ui.run("['set-pick', 'set-ask', 'set-site', 'set-list'].map((id) => !!document.getElementById(id)).join() + '|' + document.getElementById('set-site').checked + '|' + document.getElementById('set-list').checked + '|' + !!document.getElementById('set-folder')");
+  check("Settings: folder picker, ask switch, site folder off, playlist folder on, no folder name field", panel === "true,true,true,true|false|true|false", panel);
   await ui.run("document.getElementById('btn-settings').click()");
 
   const cases = [
@@ -124,6 +119,35 @@ try {
       && (!c.expect.noVideo || !v) && (!c.expect.seconds || Math.abs(dur - c.expect.seconds) < 0.8);
     check(c.name, ok, `${file.replace(dl, "<Downloads>")} ${v ? v.codec_name : "no picture"}+${a ? a.codec_name : "no sound"} ${dur.toFixed(1)}s`);
   }
+
+  // A folder picked by the person: Chrome's private file system stands in for Finder or Explorer (same API, same saving code).
+  const folderRes = await ui.run(`(async () => {
+    const f = await import(chrome.runtime.getURL("src/folder.js"));
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("avs-e2e-pick", { create: true });
+    await f.saveFolder(root);
+    return await chrome.storage.local.get(f.INFO_KEY);
+  })()`);
+  check("a picked folder is remembered", folderRes?.folderInfo?.name === "avs-e2e-pick", JSON.stringify(folderRes));
+  await ask({ type: "saveSettings", settings: { ...set0, bySite: true } });
+  {
+    const url = base + "/clip.mp4";
+    const item = { url, referer: base + "/watch", title: "Into picked folder", pageUrl: base + "/watch", site: "127.0.0.1", kind: "file", mime: "video/mp4", poster: null };
+    const res = await ask({ type: "download", item, mode: "mkv", info: null });
+    const id = res?.data?.job?.id;
+    const job = id && await until(async () => { const j = (await ask({ type: "jobs" })).data.find((x) => x.id === id); return j && ["done", "error", "cancelled"].includes(j.state) ? j : null; }, 120000);
+    check("a save goes into the picked folder, in a folder for the site", job?.state === "done" && job.rel?.join("/") === "127.0.0.1/Into picked folder.mkv" && job.path === "avs-e2e-pick/127.0.0.1/Into picked folder.mkv", JSON.stringify(job?.rel || job?.error));
+    const size = await ui.run(`(async () => { const f = await import(chrome.runtime.getURL("src/folder.js")); const r = await f.loadFolder(); const file = await f.readFromFolder(r, ${JSON.stringify(job?.rel || ["x"])}); return file ? file.size : -1; })()`);
+    check("the saved file can be read back from the picked folder", size > 1000, String(size));
+    const again = await ask({ type: "download", item: { ...item, title: "Into picked folder" }, mode: "mp3", info: null });
+    check("a second save never replaces the first", again?.ok === true);
+    const id2 = again?.data?.job?.id;
+    await until(async () => { const j = (await ask({ type: "jobs" })).data.find((x) => x.id === id2); return j && ["done", "error"].includes(j.state); }, 120000);
+    const names = await ui.run(`(async () => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle("avs-e2e-pick"); const d = await r.getDirectoryHandle("127.0.0.1"); const out = []; for await (const [n] of d.entries()) out.push(n); return out.sort().join("|"); })()`);
+    check("the folder holds both files", names === "Into picked folder.mkv|Into picked folder.mp3", names);
+  }
+  await ui.run(`(async () => { const f = await import(chrome.runtime.getURL("src/folder.js")); await f.clearFolder(); await (await navigator.storage.getDirectory()).removeEntry("avs-e2e-pick", { recursive: true }); })()`);
+  await ask({ type: "saveSettings", settings: { ...set0 } });
+  check("Use Downloads again clears the picked folder", (await ui.run("chrome.storage.local.get('folderInfo').then((o) => !o.folderInfo)")) === true);
 
   // Finding videos on a real page: a <video> tag plus a stream the page fetches by script.
   writeFileSync(join(site, "watch.html"), `<!doctype html><title>Sample page</title><video id="v" src="/clip.mp4" muted width="320" controls></video>

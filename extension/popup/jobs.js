@@ -22,7 +22,8 @@ const isLive = (j) => j.state === "running" || j.state === "converting" || j.sta
 
 // The line under the title: the state, or the final result. Changes only when the state does.
 function line(j) {
-  if (j.state === "done") return ["Saved", j.playlist && j.count ? videos(j.count) : "", formatBytes(j.size), modeText(j)].filter(Boolean).join(" · ");
+  if (j.state === "done") return ["Saved", j.rel ? "in " + j.path.split("/")[0] : "", j.playlist && j.count ? videos(j.count) : "", formatBytes(j.size), modeText(j)].filter(Boolean).join(" · ");
+  if (j.state === "done" && j.note) return j.note;
   if (j.state === "error") return j.error?.message || "The download failed.";
   if (j.playlist && j.count && isLive(j)) return [j.state === "paused" ? "Paused" : `Video ${j.index || 1} of ${j.count}`, modeText(j)].join(" · ");
   return [LABEL[j.state], modeText(j)].filter(Boolean).join(" · ");
@@ -164,7 +165,7 @@ export function jobCard(j, refresh) {
     if (j.state === "done") {
       actions.append(
         button("Play", { ico: "play", cls: "btn small", onclick: () => act("open") }),
-        button("Show in folder", { ico: "folder", cls: "btn small ghost", onclick: () => act("reveal") }),
+        ...(j.rel ? [] : [button("Show in folder", { ico: "folder", cls: "btn small ghost", onclick: () => act("reveal") })]),
         button("", { ico: "x", cls: "icon-btn", title: "Remove from list", onclick: () => act("remove") }));
     } else if (j.state === "error" || j.state === "cancelled") {
       actions.append(

@@ -2,6 +2,15 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.2
+
+- New: **Choose folder** in Settings opens Finder or Explorer. Videos the extension saves itself go into that folder. **Use Downloads** goes back to Downloads/AllVidSave. The optional helper cannot see a picked folder and keeps saving to Downloads/AllVidSave.
+- Settings order: where to save, ask where to save each video, folder for each site (now **off** by default), folder for each playlist (new, **on**), then quality and format. The typed folder name setting is gone. Hints are shorter.
+- Chrome asks again for access to a picked folder after a restart. Pressing Save is the moment it asks. If access is gone, the video still saves to Downloads and the card says so.
+- Play on a video saved into a picked folder opens a small player tab (Chrome cannot open such files itself). Show in folder is hidden for those, because Chrome does not know the path.
+- Playlists: with the playlist folder switched off, the videos go straight into the folder as `Title - 001 - Name`.
+- Installers (Mac and Windows) end with the extension folder and two short step lists: first time, and update. The Windows installer has option 3, update only (no big downloads), and keeps the extension folder in place so Chrome's reload arrow is enough.
+
 ## 0.7.1
 
 - New: choose where videos go. Settings has "Ask where to save each video" (Chrome's save window opens for each one, so any folder works) and a button that opens Chrome's own download settings to move the whole Downloads folder. The folder name setting still picks the sub folder. The save window applies to videos the extension saves itself; the optional helper still writes to Downloads.

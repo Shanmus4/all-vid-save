@@ -70,7 +70,8 @@ try {
   New-Item -ItemType Directory -Force -Path $Bin | Out-Null
 
   if ($SkipTools) {
-    Say "Skipping the tool downloads (-SkipTools)."
+    if (-not (Test-Path (Join-Path $Bin "yt-dlp.exe"))) { Stop-Here "nothing is installed yet, so there is nothing to update. Run Install on Windows.bat and type 1." }
+    Say "Updating the extension and the helper (the tools are not downloaded again)."
   } else {
     Say "1/5 Downloading yt-dlp (the part that finds the video)..."
     $name = $YtdlpFile[$Arch]
@@ -131,8 +132,10 @@ try {
   $ExtDst = Join-Path $Base "extension"
   $ExtSrc = Join-Path $Root "extension"
   if (Test-Path $ExtSrc) {
-    if (Test-Path $ExtDst) { Remove-Item -Path $ExtDst -Recurse -Force }
-    Copy-Item -Path $ExtSrc -Destination $ExtDst -Recurse -Force
+    # Keep the folder itself (Chrome may have it loaded) and replace what is inside it.
+    New-Item -ItemType Directory -Force -Path $ExtDst | Out-Null
+    try { Get-ChildItem -Path $ExtDst -Force | Remove-Item -Recurse -Force } catch { Stop-Here "the extension folder is in use. Close Chrome completely, then run this again." }
+    Copy-Item -Path (Join-Path $ExtSrc "*") -Destination $ExtDst -Recurse -Force
   }
 
   # extension_id.txt: one Chrome extension ID per line.
@@ -159,11 +162,25 @@ try {
   Remove-Item -Path $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+$Version = ""
+try { $Version = (Get-Content (Join-Path $ExtDst "manifest.json") -Raw | ConvertFrom-Json).version } catch { }
 Say ""
-Say "Done. Last step, in Chrome (about 30 seconds):"
-Say "  1. Open chrome://extensions and switch on Developer mode (top right)."
-Say "  2. Click Load unpacked and pick this folder:"
-Say "     $ExtDst"
-Say "  3. Pin All Vid Save from the puzzle icon and open any page with a video."
-Say "To remove everything later: run Install on Windows.bat again and type 2."
+Say "============================================================"
+Say " All Vid Save $Version is ready."
+Say "============================================================"
+Say ""
+Say " The extension is in this folder:"
+Say "   $ExtDst"
+Say ""
+Say " FIRST TIME: add it to Chrome"
+Say "   1. Open chrome://extensions and switch on Developer mode (top right)."
+Say "   2. Click Load unpacked and pick the folder above."
+Say "   3. Pin All Vid Save from the puzzle icon."
+Say ""
+Say " ALREADY ADDED BEFORE: update it"
+Say "   1. Open chrome://extensions."
+Say "   2. Press the round reload arrow on the All Vid Save card."
+Say "   (If the card points at a different folder, remove it and use Load unpacked with the folder above.)"
+Say ""
+Say " To remove everything later: run Install on Windows.bat again and type 2."
 if (Test-Path $ExtDst) { Start-Process explorer.exe $ExtDst }

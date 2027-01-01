@@ -73,7 +73,7 @@ let jobs = scenario === "storejobs" ? [
     items: [{ i: 1, t: "Day one", state: "done", size: 300e6 }, { i: 2, t: "Day two", state: "done", size: 340e6 }] },
   { id: "j8", title: "A paused clip", url: "https://example.org/media/clip.mp4", mode: "video", height: 720, state: "paused", done: 30e6, total: 90e6, createdAt: 7 },
 ] : [];
-let settings = { folder: "AllVidSave", bySite: true, quality: 1080, format: "video", badge: true };
+let settings = { bySite: false, playlistFolder: true, quality: 1080, format: "video", badge: true };
 const delay = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
 const ok = (data) => ({ ok: true, data });
 const fail = (code, message) => ({ ok: false, error: { code, message } });
@@ -102,8 +102,10 @@ const handlers = {
   retry: async () => ok(null), open: async () => ok(null), reveal: async () => ok(null),
 };
 window.chrome = {
-  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.7.1" }) },
+  runtime: { id: "x", sendMessage: async (m) => handlers[m.type](m), getManifest: () => ({ version: "0.7.2" }) },
   tabs: { query: async () => [{ id: 1 }] },
+  storage: { local: { get: async () => ({}), set: async () => {}, remove: async () => {} }, onChanged: { addListener() {} } },
+  windows: { create: async () => {} },
 };
 
 // Picture helper: ?open=quality | format | downloads | settings opens that part after the page has settled.
