@@ -29,7 +29,9 @@ Full guide: https://github.com/Shanmus4/all-vid-save#readme
 Most sites work with the plain extension zip. This zip adds YouTube and players that hide their video.
 
 1. Double click "Install on Mac.command".
-   If the Mac says it cannot be opened: right click the file, choose Open, then Open again.
+   If the Mac says "Not Opened" (Apple could not verify it): press Done, open System Settings, Privacy & Security, scroll down to
+   the message about "Install on Mac.command" and press Open Anyway, then double click the file again and press Open.
+   (Newer Macs no longer offer the right click, Open shortcut.)
 2. Wait until it says "installed" (about a minute the first time; no password asked).
 3. First time only: in Chrome open chrome://extensions, switch on Developer mode, click Load unpacked and pick the folder it shows.
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double click this file. If the Mac says it cannot be opened, right click it, choose Open, then Open again.
+# Double click this file. If the Mac says "Not Opened": System Settings, Privacy & Security, press Open Anyway, then double click again.
 cd "$(dirname "$0")" || exit 1
 bash "./install/install_mac.sh"
 status=$?

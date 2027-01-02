@@ -2,6 +2,10 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.7
+
+- Mac install help fixed. Newer macOS shows "Not Opened" and no longer offers right click, Open. The README and the zip's instructions now say: press Done, System Settings, Privacy & Security, Open Anyway, then double click the file again.
+
 ## 0.7.6
 
 - **Save to** shows the chosen folder in its own box, and a long name is cut in the middle so the start and the end stay visible. Hover it to see the whole name. Chrome only tells an extension a picked folder's name, never the full path, so the drive and parent folders cannot be shown.

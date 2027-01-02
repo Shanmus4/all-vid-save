@@ -29,7 +29,7 @@ Saving happens inside the extension, using a copy of ffmpeg that runs in the bro
 Only these: **YouTube** and sites whose player hides the video, **playlists**, and videos over 500 MB. If a video needs it, its card says so.
 
 To add it, download the zip for your system from the same Releases page, unzip it and double click:
-- **Mac:** `Install on Mac.command` (if the Mac complains: right click, **Open**).
+- **Mac:** double click `Install on Mac.command`. If the Mac says **Not Opened**, press **Done**, open **System Settings, Privacy & Security**, scroll down to the message about the file, press **Open Anyway**, then double click the file again. (The file is not signed by Apple, which costs money; that is the only reason for the message.)
 - **Windows 10 or 11:** `Install on Windows.bat` (if a blue box says "protected your PC": **More info**, then **Run anyway**).
 
 It downloads yt-dlp, ffmpeg and deno from their official sites into your own user folder (no password, no administrator rights) and prints the extension folder at the end. Your videos always go to `Downloads/AllVidSave/` unless you picked another folder for the extension's own saves.
