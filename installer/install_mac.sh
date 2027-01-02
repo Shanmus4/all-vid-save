@@ -2,6 +2,7 @@
 # All Vid Save installer for the Mac. Double click "Install on Mac.command" in the unzipped folder (it runs this file).
 # It puts everything in YOUR user folder (no password, no sudo, no Homebrew):
 #   ~/Library/Application Support/AllVidSave/bin        yt-dlp, ffmpeg, ffprobe, deno (downloaded from their official sites)
+#   ~/Library/Application Support/AllVidSave/python     a private copy of Python for the helper (so the Mac's own Python is never needed)
 #   ~/Library/Application Support/AllVidSave/helper     the helper program Chrome talks to
 #   ~/Library/Application Support/AllVidSave/extension  a copy of the extension to load in Chrome
 #   ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.allvidsave.helper.json  (tells Chrome where the helper is)
@@ -10,9 +11,14 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"   # the unzipped folder: install/ sits inside it
 BASE="$HOME/Library/Application Support/AllVidSave"
+SHOWN="$HOME/AllVidSave-extension"   # the extension folder you pick in Chrome (visible in Finder)
 BIN="$BASE/bin"
 
 # Where each tool comes from. Change a link here, nowhere else.
+# Python: the helper brings its own, so a broken or missing Python on the Mac (the "Python framework is damaged" message) cannot stop it.
+PY_TAG="20261215"; PY_VER="3.12.16"
+PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/$PY_TAG/cpython-$PY_VER+$PY_TAG-%PYARCH%-apple-darwin-install_only_stripped.tar.gz"
+PY_SUMS="https://github.com/astral-sh/python-build-standalone/releases/download/$PY_TAG/SHA256SUMS"
 YTDLP_URL="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
 YTDLP_SUMS="https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
 FFMPEG_URL="https://ffmpeg.martin-riedl.de/redirect/latest/macos/%ARCH%/release/ffmpeg.zip"
@@ -24,23 +30,17 @@ die() { printf 'Stopped: %s\n' "$*" >&2; exit 1; }
 
 if [ "${1:-}" = "--remove" ]; then
   rm -f -- "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.allvidsave.helper.json"
-  rm -rf -- "$BASE"
-  say "Removed All Vid Save (helper, tools and the Chrome link). Downloaded videos in Downloads/AllVidSave are untouched."
+  rm -rf -- "$BASE" "$SHOWN"
+  say "Removed All Vid Save (helper, tools, the extension folder and the Chrome link). Downloaded videos in Downloads/AllVidSave are untouched."
   exit 0
 fi
 
 [ "$(uname -s)" = "Darwin" ] || die "this installer is for macOS. On Windows use Install on Windows."
 case "$(uname -m)" in
-  arm64) ARCH=arm64; DENOARCH=aarch64 ;;
-  x86_64) ARCH=amd64; DENOARCH=x86_64 ;;
+  arm64) ARCH=arm64; DENOARCH=aarch64; PYARCH=aarch64 ;;
+  x86_64) ARCH=amd64; DENOARCH=x86_64; PYARCH=x86_64 ;;
   *) die "unknown processor $(uname -m)" ;;
 esac
-
-# The helper is a Python program and uses the Mac's own Python. Without it macOS offers to install it.
-if ! /usr/bin/python3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >/dev/null 2>&1; then
-  xcode-select --install >/dev/null 2>&1 || true
-  die "this Mac has no Python yet. A window from Apple should have opened: click Install, wait for it to finish, then run this installer again."
-fi
 
 HELPER_SRC="$ROOT/helper"
 [ -d "$HELPER_SRC/avs_helper" ] || die "run this from the unzipped All Vid Save folder (the helper folder is missing next to it)."
@@ -55,6 +55,23 @@ fetch() {
   die "could not download $1. Check your internet and run the installer again."
 }
 sha_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
+
+install_python() {
+  local tmp; tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' RETURN
+  say "Downloading Python for the helper (about 25 MB, so the helper does not depend on this Mac's Python)..."
+  local url="${PY_URL//%PYARCH%/$PYARCH}"
+  fetch "$url" "$tmp/python.tar.gz"
+  fetch "$PY_SUMS" "$tmp/pysums"
+  local want; want="$(awk -v n="$(basename "$url" | sed 's/%2B/+/')" '$2==n {print $1}' "$tmp/pysums")"
+  [ -n "$want" ] && [ "$(sha_of "$tmp/python.tar.gz")" = "$want" ] || die "Python did not match its published checksum, so it was not installed."
+  tar -xzf "$tmp/python.tar.gz" -C "$tmp" || die "the Python download could not be unpacked."
+  mkdir -p "$BASE"
+  rm -rf -- "$BASE/python"
+  mv "$tmp/python" "$BASE/python"
+  xattr -dr com.apple.quarantine "$BASE/python" 2>/dev/null || true
+  "$BASE/python/bin/python3" -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" || die "the downloaded Python does not run on this Mac."
+}
 
 install_tools() {
   mkdir -p "$BIN"
@@ -90,12 +107,20 @@ elif [ -x "$BIN/yt-dlp" ] && [ -x "$BIN/ffmpeg" ] && [ -x "$BIN/deno" ]; then
 else
   install_tools
 fi
+# Python is checked on every run, so a Mac that already had the helper gets its own Python the next time it updates.
+if [ "${AVS_SKIP_TOOLS:-}" != "1" ] && ! "$BASE/python/bin/python3" -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >/dev/null 2>&1; then
+  install_python
+fi
 
 say "4/4 Setting up the helper and the extension copy..."
 bash "$HELPER_SRC/install_helper.sh" >/dev/null
+# The extension goes in a folder you can see in Finder (your home folder), not inside the hidden Library folder, so
+# Chrome's "Load unpacked" window can find it. The old hidden path stays as a shortcut to it, for Macs that already loaded it from there.
 if [ -d "$ROOT/extension" ]; then
+  rm -rf -- "$SHOWN"
+  cp -R "$ROOT/extension" "$SHOWN"
   rm -rf -- "$BASE/extension"
-  cp -R "$ROOT/extension" "$BASE/extension"
+  ln -s "$SHOWN" "$BASE/extension"
 fi
 xattr -dr com.apple.quarantine "$BASE" 2>/dev/null || true
 
@@ -105,11 +130,16 @@ say "============================================================"
 say " All Vid Save $VERSION is installed."
 say "============================================================"
 say ""
-say " Extension folder (shown in Finder):"
-say "   $BASE/extension"
+say " Extension folder (in your home folder, the one with your name in Finder):"
+say "   $SHOWN"
 say ""
 say " First time: in Chrome open chrome://extensions, switch on Developer mode,"
-say "             click Load unpacked and pick the folder above."
+say "             click Load unpacked and pick the folder AllVidSave-extension."
+say "             Finder is opening on it now, and the path is copied: in Chrome's window press"
+say "             Command+Shift+G, then Command+V, then Return, then Select."
 say " Updating:   nothing to do. The extension updates itself within a few minutes."
 say "             To do it now, press the reload arrow on its card in chrome://extensions."
-if command -v open >/dev/null 2>&1 && [ "${AVS_SKIP_TOOLS:-}" != "1" ]; then open -R "$BASE/extension" 2>/dev/null || true; fi
+if [ "${AVS_SKIP_TOOLS:-}" != "1" ]; then
+  command -v pbcopy >/dev/null 2>&1 && printf '%s' "$SHOWN" | pbcopy 2>/dev/null || true
+  command -v open >/dev/null 2>&1 && open -R "$SHOWN" 2>/dev/null || true
+fi

@@ -33,7 +33,7 @@ Most sites work with the plain extension zip. This zip adds YouTube and players 
    Or double click "Install on Mac.command". If the Mac says "Not Opened" (Apple could not verify it), press Done, then
    System Settings, Privacy & Security, Open Anyway, and double click the file again.
 2. Wait until it says "installed" (about a minute the first time; no password asked).
-3. First time only: in Chrome open chrome://extensions, switch on Developer mode, click Load unpacked and pick the folder it shows.
+3. First time only: in Chrome open chrome://extensions, switch on Developer mode, press Load unpacked. Finder has opened on the folder "AllVidSave-extension" (in your home folder) and its path is copied: in Chrome's window press Command+Shift+G, then Command+V, then Return, then Select.
 
 Updating: paste the same line again (or download the newer zip and double click "Install on Mac.command"). The extension updates itself within a few minutes.
 Removing: double click "Remove from Mac.command".

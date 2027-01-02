@@ -2,6 +2,12 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.10
+
+- **Mac: the helper no longer needs the Mac's own Python.** The installer downloads a private copy of Python (25 MB, checked against its published checksum) and the helper uses it. This fixes "Python framework is damaged or can't be opened" on another MacBook, and the "install developer tools" window. Macs that already have the helper get it the next time the installer runs.
+- **Mac: the extension folder is easy to find.** It now lives in your home folder as `AllVidSave-extension` (not in the hidden Library folder). When the installer ends, Finder opens on it and its path is copied, so in Chrome's Load unpacked window you press Command+Shift+G, Command+V, Return, Select. Chrome does not allow installing an extension on a Mac without Load unpacked unless it comes from the Chrome Web Store.
+- If you loaded the old hidden folder before: it stays as a shortcut to the new folder, so nothing breaks.
+
 ## 0.7.9
 
 - **Mac: one line installs everything.** In Terminal: `curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash`. It downloads the newest Mac zip and installs it, so there is nothing to unzip and the Mac blocks nothing (a file fetched this way is not marked "from the internet"). Run it again to update. The release carries the script as `install-mac.sh`. The double click file still works; it is explained in the README.

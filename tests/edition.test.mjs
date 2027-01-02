@@ -78,14 +78,14 @@ test("the Windows installer pins the same Python as the launcher expects and onl
 });
 
 test("both installers end with the extension folder and a short first time / updating note, and ask nothing", () => {
-  for (const [file, say] of [["install_windows.ps1", /Say "\s+\$ExtDst"/], ["install_mac.sh", /say "\s+\$BASE\/extension"/]]) {
+  for (const [file, say] of [["install_windows.ps1", /Say "\s+\$ExtDst"/], ["install_mac.sh", /say "\s+\$SHOWN"/]]) {
     const text = readFileSync(new URL("../installer/" + file, import.meta.url), "utf8");
     const end = text.slice(text.lastIndexOf("is installed."));
     assert.match(end, say, file + " prints the extension folder");
     assert.match(end, /First time:/, file + " has first time steps");
     assert.match(end, /Updating:\s+nothing to do/, file + " says updating needs nothing");
     assert.match(end, /reload arrow/, file + " still says how to reload by hand");
-    assert.ok(end.split("\n").length < 20, file + " keeps the ending short");
+    assert.ok(end.split("\n").length < 24, file + " keeps the ending short");
   }
   const bat = readFileSync(new URL("../installer/Install on Windows.bat", import.meta.url), "utf8");
   assert.doesNotMatch(bat, /set \/p/i, "the Windows installer asks no question");
@@ -105,4 +105,14 @@ test("the one line Mac installer is a valid script, Mac only, asks nothing, and 
   const line = "curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash";
   assert.ok(readFileSync(new URL("../README.md", import.meta.url), "utf8").includes(line), "README has the line");
   assert.ok(readFileSync(new URL("../tools/build-release.mjs", import.meta.url), "utf8").includes(line), "START HERE has the line");
+});
+
+test("the Mac helper brings its own Python, checked by checksum, and the extension goes in a visible folder", () => {
+  const inst = readFileSync(new URL("../installer/install_mac.sh", import.meta.url), "utf8");
+  assert.match(inst, /install_python/);
+  assert.match(inst, /sha_of "\$tmp\/python\.tar\.gz"/, "Python is checked against its published checksum");
+  assert.match(inst, /SHOWN="\$HOME\/AllVidSave-extension"/, "the extension folder is in the home folder, not in Library");
+  assert.doesNotMatch(inst, /xcode-select/, "the installer no longer asks for the Mac's own Python");
+  const run = readFileSync(new URL("../helper/run_helper.sh", import.meta.url), "utf8");
+  assert.ok(run.indexOf("../python/bin/python3") < run.indexOf("/usr/bin/python3"), "own Python first, the Mac's as a fallback");
 });

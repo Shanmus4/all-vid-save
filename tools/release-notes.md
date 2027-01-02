@@ -14,8 +14,9 @@ It downloads and installs everything by itself and nothing is blocked by the Mac
 
 **Then, first time only, in Chrome:**
 1. Open `chrome://extensions` and switch on Developer mode (top right).
-2. Press Load unpacked and pick the folder the installer printed (for the no helper zip: the unzipped `AllVidSave-extension/extension` folder).
-3. Pin All Vid Save from the puzzle piece in the toolbar.
+2. Press Load unpacked.
+3. Mac with the helper: Finder opens on the folder `AllVidSave-extension` (in your home folder) and its path is copied. In Chrome's window press Command+Shift+G, Command+V, Return, then Select. Windows: pick the folder the installer printed. No helper zip: pick the unzipped `AllVidSave-extension/extension` folder.
+4. Pin All Vid Save from the puzzle piece in the toolbar.
 
 Open a page with a video, press play, click the icon, press Save. No password is asked.
 

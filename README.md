@@ -26,8 +26,9 @@ It ends by printing the extension folder. Run the same line again any time to up
 
 Load the extension in Chrome (first time only):
 1. Open `chrome://extensions` and switch on **Developer mode** (top right).
-2. Press **Load unpacked** and pick the folder the installer printed (for the no helper zip: the unzipped `AllVidSave-extension/extension` folder).
-3. Pin All Vid Save (the puzzle piece in Chrome's toolbar, then the pin).
+2. Press **Load unpacked**.
+3. **Mac with the helper:** the installer opens Finder on the folder **`AllVidSave-extension`** (it is in your home folder, the one with your name) and copies its path. In Chrome's window press **Command+Shift+G**, then **Command+V**, then **Return**, then **Select**. **Windows:** pick the folder the installer printed. **No helper zip:** pick the unzipped `AllVidSave-extension/extension` folder.
+4. Pin All Vid Save (the puzzle piece in Chrome's toolbar, then the pin).
 
 Then open a page with a video, press play, click the icon, press **Save**. No administrator password is asked. If a Mac zip's double click file says **Not Opened**, use the Terminal line above instead.
 
@@ -57,7 +58,7 @@ Your settings stay either way.
 ### Remove
 Double click `Remove from Mac.command` or `Remove from Windows.bat` (in the unzipped helper folder). Then remove the extension on `chrome://extensions`. Your saved videos stay.
 
-Where things live: helper and tools in `~/Library/Application Support/AllVidSave/` (Mac) or `%LOCALAPPDATA%\AllVidSave\` (Windows), plus one entry that tells Chrome where the helper is.
+Where things live: on a Mac the extension is in `~/AllVidSave-extension` (your home folder), and the helper, its own Python and the tools are in `~/Library/Application Support/AllVidSave/`; on Windows helper and tools are in or `%LOCALAPPDATA%\AllVidSave\` (Windows), plus one entry that tells Chrome where the helper is.
 
 **Honest status:** the extension's saver is tested in a real Chrome with generated clips. The Mac installer is tested. The Windows installer is covered by unit tests and a careful read but has not run on a real Windows PC, so if something fails there please [open an issue](https://github.com/Shanmus4/all-vid-save/issues) with what it printed.
 
