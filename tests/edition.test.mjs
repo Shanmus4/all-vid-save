@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import { EDITION } from "../extension/src/edition.js";
 
 test("the repository always holds the GitHub edition; only the store build flips it", () => {
@@ -93,4 +94,15 @@ test("both installers end with the extension folder and a short first time / upd
   for (const f of ["install_windows.ps1", "install_mac.sh"]) {
     assert.match(readFileSync(new URL("../installer/" + f, import.meta.url), "utf8"), /only the extension and the helper are updated/, f + " skips the big downloads when the tools exist");
   }
+});
+
+test("the one line Mac installer is a valid script, Mac only, asks nothing, and the README line points at the release asset", () => {
+  const script = readFileSync(new URL("../installer/get_mac.sh", import.meta.url), "utf8");
+  assert.equal(spawnSync("bash", ["-n", fileURLToPath(new URL("../installer/get_mac.sh", import.meta.url))]).status, 0);
+  assert.match(script, /uname -s/);
+  assert.match(script, /trap 'rm -rf "\$tmp"' EXIT/);
+  assert.doesNotMatch(script, /\bsudo\b|\bread -/);
+  const line = "curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash";
+  assert.ok(readFileSync(new URL("../README.md", import.meta.url), "utf8").includes(line), "README has the line");
+  assert.ok(readFileSync(new URL("../tools/build-release.mjs", import.meta.url), "utf8").includes(line), "START HERE has the line");
 });

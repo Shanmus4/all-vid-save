@@ -29,11 +29,11 @@ Saving happens inside the extension, using a copy of ffmpeg that runs in the bro
 Only these: **YouTube** and sites whose player hides the video, **playlists**, and videos over 500 MB. If a video needs it, its card says so.
 
 To add it, download the zip for your system from the same Releases page, unzip it and double click:
-- **Mac:** double click `Install on Mac.command`. If the Mac says **Not Opened** (the file is not signed by Apple, which costs money), open the **Terminal** app, paste this one line and press Return. It clears the "downloaded from the internet" mark and runs the same installer. It assumes the unzipped folder is in Downloads.
+- **Mac (one line, nothing to download or unzip):** open the **Terminal** app, paste this and press Return. It downloads the newest Mac zip from this project's Releases page and installs it. A file fetched this way is not marked "from the internet", so the Mac does not block it. Run the same line again any time to update.
   ```bash
-  cd ~/Downloads/AllVidSave-macos && xattr -dr com.apple.quarantine . ; bash install/install_mac.sh
+  curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash
   ```
-  Or use **System Settings, Privacy & Security, Open Anyway**, then double click the file again.
+  Prefer the zip? Unzip it and double click `Install on Mac.command`. If the Mac says **Not Opened** (the file is not signed by Apple, which costs money), press **Done**, open **System Settings, Privacy & Security**, press **Open Anyway**, then double click the file again.
 - **Windows 10 or 11:** `Install on Windows.bat` (if a blue box says "protected your PC": **More info**, then **Run anyway**).
 
 It downloads yt-dlp, ffmpeg and deno from their official sites into your own user folder (no password, no administrator rights) and prints the extension folder at the end. Your videos always go to `Downloads/AllVidSave/` unless you picked another folder for the extension's own saves.

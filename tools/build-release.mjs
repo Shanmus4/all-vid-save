@@ -28,15 +28,14 @@ Full guide: https://github.com/Shanmus4/all-vid-save#readme
 
 Most sites work with the plain extension zip. This zip adds YouTube and players that hide their video.
 
-1. Double click "Install on Mac.command".
-   If the Mac says "Not Opened" (Apple could not verify it), press Done, open the Terminal app, paste this one line and press Return:
-   cd ~/Downloads/AllVidSave-macos && xattr -dr com.apple.quarantine . ; bash install/install_mac.sh
-   (It clears the "downloaded from the internet" mark and runs the same installer. Use it when the unzipped folder is in Downloads.)
-   Or: System Settings, Privacy & Security, Open Anyway, then double click the file again.
+1. Easiest: open the Terminal app, paste this one line and press Return (it downloads and installs by itself, nothing is blocked):
+   curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash
+   Or double click "Install on Mac.command". If the Mac says "Not Opened" (Apple could not verify it), press Done, then
+   System Settings, Privacy & Security, Open Anyway, and double click the file again.
 2. Wait until it says "installed" (about a minute the first time; no password asked).
 3. First time only: in Chrome open chrome://extensions, switch on Developer mode, click Load unpacked and pick the folder it shows.
 
-Updating: download the newer zip and double click "Install on Mac.command" again. The extension updates itself within a few minutes.
+Updating: paste the same line again (or download the newer zip and double click "Install on Mac.command"). The extension updates itself within a few minutes.
 Removing: double click "Remove from Mac.command".
 More help: https://github.com/Shanmus4/all-vid-save#readme
 `,
@@ -95,6 +94,11 @@ try {
     execFileSync("zip", ["-X", "-r", "-q", out, top], { cwd: join(work, os) });
     console.log(`Wrote ${relative(root, out)}`);
   }
+  // The one line installer for the Mac (see installer/get_mac.sh). Attached to the release under a fixed name so the link never changes.
+  const get = join(root, "dist", "install-mac.sh");
+  cpSync(join(root, "installer", "get_mac.sh"), get);
+  chmodSync(get, 0o755);
+  console.log(`Wrote ${relative(root, get)}`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

@@ -2,6 +2,10 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.9
+
+- **Mac: one line installs everything.** In Terminal: `curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash`. It downloads the newest Mac zip and installs it, so there is nothing to unzip and the Mac blocks nothing (a file fetched this way is not marked "from the internet"). Run it again to update. The release carries the script as `install-mac.sh`. The double click file still works; it is explained in the README.
+
 ## 0.7.8
 
 - Mac: if the Mac says "Not Opened", one line pasted in Terminal clears the "downloaded" mark and runs the installer: `cd ~/Downloads/AllVidSave-macos && xattr -dr com.apple.quarantine . ; bash install/install_mac.sh`. It is in the README, in START HERE.txt and in the release notes. Open Anyway still works.
