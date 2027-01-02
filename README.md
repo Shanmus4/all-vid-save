@@ -7,15 +7,27 @@ A Chrome extension that finds the public videos on the page you are viewing and 
 
 *Both pictures use invented sample videos.*
 
-## Install (Mac, Windows and Linux, about 2 minutes)
-Nothing to install besides the extension. No Terminal, no Homebrew, no Python, no administrator password.
+## Install on a new computer (about 2 minutes)
+Pick the row for your computer. Everything comes from this page: <https://github.com/Shanmus4/all-vid-save/releases/latest>.
 
-1. Go to the [Releases page](https://github.com/Shanmus4/all-vid-save/releases/latest) and download **`all-vid-save-extension-<version>.zip`**.
-2. Unzip it and keep the folder somewhere you will not delete.
-3. In Chrome, open `chrome://extensions`, switch on **Developer mode** (top right), press **Load unpacked** and pick the unzipped `AllVidSave-extension/extension` folder.
-4. Pin All Vid Save (the puzzle piece in Chrome's toolbar, then the pin).
+| Computer | Easiest way | What you get |
+|---|---|---|
+| **Mac** | Open **Terminal**, paste the line below, press Return. Then load the extension in Chrome (steps under the table). | Everything, including YouTube |
+| **Windows 10 or 11** | Download `all-vid-save-windows-<version>.zip`, unzip, double click `Install on Windows.bat`. | Everything, including YouTube |
+| **Any computer, no helper** | Download `all-vid-save-extension-<version>.zip`, unzip, load it in Chrome (steps under the table). | Most sites, no YouTube |
 
-That is all. Open a page with a video, press play, click the icon, press **Save**.
+Mac line (nothing to download or unzip; a file fetched this way is not blocked by the Mac):
+```bash
+curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash
+```
+It ends by printing the extension folder. Run the same line again any time to update.
+
+Load the extension in Chrome (first time only):
+1. Open `chrome://extensions` and switch on **Developer mode** (top right).
+2. Press **Load unpacked** and pick the folder the installer printed (for the no helper zip: the unzipped `AllVidSave-extension/extension` folder).
+3. Pin All Vid Save (the puzzle piece in Chrome's toolbar, then the pin).
+
+Then open a page with a video, press play, click the icon, press **Save**. No administrator password is asked. If a Mac zip's double click file says **Not Opened**, use the Terminal line above instead.
 
 ### What works with only the extension
 Saving happens inside the extension, using a copy of ffmpeg that runs in the browser (it is in the zip, so nothing is fetched from the internet):
@@ -28,18 +40,14 @@ Saving happens inside the extension, using a copy of ffmpeg that runs in the bro
 ### What needs the optional helper
 Only these: **YouTube** and sites whose player hides the video, **playlists**, and videos over 500 MB. If a video needs it, its card says so.
 
-To add it, download the zip for your system from the same Releases page, unzip it and double click:
-- **Mac (one line, nothing to download or unzip):** open the **Terminal** app, paste this and press Return. It downloads the newest Mac zip from this project's Releases page and installs it. A file fetched this way is not marked "from the internet", so the Mac does not block it. Run the same line again any time to update.
-  ```bash
-  curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash
-  ```
-  Prefer the zip? Unzip it and double click `Install on Mac.command`. If the Mac says **Not Opened** (the file is not signed by Apple, which costs money), press **Done**, open **System Settings, Privacy & Security**, press **Open Anyway**, then double click the file again.
+To add it:
+- **Mac:** the Terminal line in the install section above (or the zip and `Install on Mac.command`; if it says **Not Opened**, press **Done**, then **System Settings, Privacy & Security, Open Anyway**).
 - **Windows 10 or 11:** `Install on Windows.bat` (if a blue box says "protected your PC": **More info**, then **Run anyway**).
 
 It downloads yt-dlp, ffmpeg and deno from their official sites into your own user folder (no password, no administrator rights) and prints the extension folder at the end. Your videos always go to `Downloads/AllVidSave/` unless you picked another folder for the extension's own saves.
 
 ### Update
-- **With the helper installed:** download the newer zip and double click the same installer again. It only refreshes the extension and the helper (no big downloads), and the extension reloads itself within a few minutes. Nothing else to do.
+- **With the helper installed:** on a Mac paste the Terminal line again; on Windows download the newer zip and double click the installer again. It only refreshes the extension and the helper (no big downloads), and the extension reloads itself within a few minutes. Nothing else to do.
 - **Without the helper:** unzip the new extension zip **over the same folder** (replace all files), then open `chrome://extensions` and press the round reload arrow on the All Vid Save card.
 
 Your settings stay either way.
