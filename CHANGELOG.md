@@ -2,6 +2,10 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.8
+
+- Mac: if the Mac says "Not Opened", one line pasted in Terminal clears the "downloaded" mark and runs the installer: `cd ~/Downloads/AllVidSave-macos && xattr -dr com.apple.quarantine . ; bash install/install_mac.sh`. It is in the README, in START HERE.txt and in the release notes. Open Anyway still works.
+
 ## 0.7.7
 
 - Mac install help fixed. Newer macOS shows "Not Opened" and no longer offers right click, Open. The README and the zip's instructions now say: press Done, System Settings, Privacy & Security, Open Anyway, then double click the file again.
