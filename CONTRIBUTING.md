@@ -9,7 +9,8 @@ node --test tests/*.test.mjs
 node tests/e2e/run.mjs   # real Chromium, generated clips, needs ffmpeg installed
 cd helper && PYTHONPATH=. python3 -B -m unittest discover -s tests -t .
 bash tools/guard.sh   # run before a commit: blocks media files, keys and private paths
-node tools/build-release.mjs   # extension, Mac and Windows zips into dist/
+node tools/build-release.mjs   # extension, Mac and Windows zips and install-mac.sh into dist/
+# Publish: gh release create vX.Y.Z dist/all-vid-save-*-X.Y.Z.zip dist/install-mac.sh --notes-file <(sed s/{{version}}/X.Y.Z/g tools/release-notes.md)
 node tools/build-store.mjs   # Chrome Web Store zip into dist/
 ```
 

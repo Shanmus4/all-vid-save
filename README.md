@@ -2,6 +2,8 @@
 
 A Chrome extension that finds the public videos on the page you are viewing and saves them to your Downloads folder, as MP4, MKV, MP3 or M4A. You pick the quality and the format. It works on its own inside Chrome, on Mac, Windows and Linux. An optional helper adds YouTube and a few more sites.
 
+**Install in one minute:** on a Mac, open Terminal and paste `curl -fsSL https://github.com/Shanmus4/all-vid-save/releases/latest/download/install-mac.sh | bash`. On Windows, download the Windows zip from [Releases](https://github.com/Shanmus4/all-vid-save/releases/latest) and double click `Install on Windows.bat`. Full steps are [below](#install-on-a-new-computer-about-2-minutes).
+
 ![The list of videos found on a page](docs/images/this-page.png)
 ![Downloads, with progress, pause and play](docs/images/downloads.png)
 
