@@ -114,5 +114,7 @@ test("the Mac helper brings its own Python, checked by checksum, and the extensi
   assert.match(inst, /SHOWN="\$HOME\/AllVidSave-extension"/, "the extension folder is in the home folder, not in Library");
   assert.doesNotMatch(inst, /xcode-select/, "the installer no longer asks for the Mac's own Python");
   const run = readFileSync(new URL("../helper/run_helper.sh", import.meta.url), "utf8");
-  assert.ok(run.indexOf("../python/bin/python3") < run.indexOf("/usr/bin/python3"), "own Python first, the Mac's as a fallback");
+  assert.match(run, /\.\.\/python\/bin\/python3/);
+  assert.doesNotMatch(run.replace(/^#.*$/gm, ""), /\/usr\/bin\/python3/, "never starts the Mac's own Python: that is what opens Apple's Python windows");
+  assert.match(inst, /selftest/, "the installer starts the helper once before it says installed");
 });

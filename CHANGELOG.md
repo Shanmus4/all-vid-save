@@ -2,6 +2,13 @@
 
 Dates are the day the change was pushed. Versions follow `extension/manifest.json`.
 
+## 0.7.11
+
+- **Mac: the helper can no longer start the Mac's own Python.** If its private Python is missing it now stops with a short message instead of falling back to Apple's Python, which is what opened the "Python framework is damaged" window again and again.
+- The helper launcher is replaced at the very start of the installer, before any download, so an old launcher cannot survive a failed install.
+- Before it says "installed", the installer starts Python, yt-dlp, ffmpeg, ffprobe and deno once and then the helper itself, exactly as Chrome does. If one cannot run, it names that one and stops.
+- A Terminal running under Rosetta on an Apple silicon Mac now gets the right downloads.
+
 ## 0.7.10
 
 - **Mac: the helper no longer needs the Mac's own Python.** The installer downloads a private copy of Python (25 MB, checked against its published checksum) and the helper uses it. This fixes "Python framework is damaged or can't be opened" on another MacBook, and the "install developer tools" window. Macs that already have the helper get it the next time the installer runs.

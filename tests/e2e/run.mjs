@@ -190,6 +190,9 @@ try {
     const tree = join(work, "installed");
     mkdirSync(join(tree, "extension"), { recursive: true });
     execFileSync("cp", ["-R", join(root, "helper"), join(tree, "helper")]);
+    // The real installer puts a private Python next to the helper (../python/bin/python3); the launcher never uses the Mac's own. Stand in for it here.
+    mkdirSync(join(tree, "python", "bin"), { recursive: true });
+    execFileSync("ln", ["-s", "/usr/bin/python3", join(tree, "python", "bin", "python3")]);
     writeFileSync(join(tree, "extension", "manifest.json"), JSON.stringify({ version: "99.0.0" }));
     mkdirSync(join(profile, "NativeMessagingHosts"), { recursive: true });
     writeFileSync(join(profile, "NativeMessagingHosts", "com.allvidsave.helper.json"), JSON.stringify({ name: "com.allvidsave.helper", description: "test", path: join(tree, "helper", "run_helper.sh"), type: "stdio", allowed_origins: [`chrome-extension://${EXT_ID}/`] }));

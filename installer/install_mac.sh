@@ -36,10 +36,13 @@ if [ "${1:-}" = "--remove" ]; then
 fi
 
 [ "$(uname -s)" = "Darwin" ] || die "this installer is for macOS. On Windows use Install on Windows."
-case "$(uname -m)" in
+MACHINE="$(uname -m)"
+# A Terminal running under Rosetta reports x86_64 on an Apple silicon Mac; the real processor is what counts.
+[ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = "1" ] && MACHINE=arm64
+case "$MACHINE" in
   arm64) ARCH=arm64; DENOARCH=aarch64; PYARCH=aarch64 ;;
   x86_64) ARCH=amd64; DENOARCH=x86_64; PYARCH=x86_64 ;;
-  *) die "unknown processor $(uname -m)" ;;
+  *) die "unknown processor $MACHINE" ;;
 esac
 
 HELPER_SRC="$ROOT/helper"
@@ -99,6 +102,10 @@ install_tools() {
   xattr -dr com.apple.quarantine "$BIN" 2>/dev/null || true
 }
 
+# The helper launcher is replaced FIRST, before any download. An old launcher could start the Mac's own Python, and if a download
+# failed after it, that old launcher would stay and keep opening Apple's "Python framework is damaged" window.
+bash "$HELPER_SRC/install_helper.sh" >/dev/null
+
 # The big tools are downloaded once. Running the installer again only refreshes the extension and the helper.
 if [ "${AVS_SKIP_TOOLS:-}" = "1" ]; then
   say "Skipping the tool downloads (AVS_SKIP_TOOLS=1)."
@@ -112,8 +119,7 @@ if [ "${AVS_SKIP_TOOLS:-}" != "1" ] && ! "$BASE/python/bin/python3" -c "import s
   install_python
 fi
 
-say "4/4 Setting up the helper and the extension copy..."
-bash "$HELPER_SRC/install_helper.sh" >/dev/null
+say "4/4 Setting up the extension copy..."
 # The extension goes in a folder you can see in Finder (your home folder), not inside the hidden Library folder, so
 # Chrome's "Load unpacked" window can find it. The old hidden path stays as a shortcut to it, for Macs that already loaded it from there.
 if [ -d "$ROOT/extension" ]; then
@@ -123,6 +129,30 @@ if [ -d "$ROOT/extension" ]; then
   ln -s "$SHOWN" "$BASE/extension"
 fi
 xattr -dr com.apple.quarantine "$BASE" 2>/dev/null || true
+
+# Before saying "installed": start the helper the way Chrome does and check that it answers.
+selftest() {
+  "$BASE/python/bin/python3" -B - "$BASE/helper/run_helper.sh" <<'PY'
+import json, struct, subprocess, sys
+p = subprocess.Popen(["sh", sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+m = json.dumps({"id": 1, "type": "hello"}).encode()
+p.stdin.write(struct.pack("<I", len(m)) + m); p.stdin.flush()
+head = p.stdout.read(4)
+ok = len(head) == 4 and json.loads(p.stdout.read(struct.unpack("<I", head)[0])).get("type") == "hello"
+p.kill()
+sys.exit(0 if ok else 1)
+PY
+}
+if [ "${AVS_SKIP_TOOLS:-}" != "1" ]; then
+  xattr -dr com.apple.quarantine "$BASE" 2>/dev/null || true
+  # Every program the helper starts is started once here. The one that cannot run is named, instead of a Mac window appearing later.
+  for t in "python/bin/python3 --version" "bin/yt-dlp --version" "bin/ffmpeg -version" "bin/ffprobe -version" "bin/deno --version"; do
+    # shellcheck disable=SC2086
+    set -- $t
+    "$BASE/$1" "${@:2}" >/dev/null 2>&1 < /dev/null || die "$1 cannot run on this Mac ($(file -b "$BASE/$1" 2>/dev/null | cut -c1-60)). Nothing else was changed. Copy this whole Terminal text into an issue at https://github.com/Shanmus4/all-vid-save/issues"
+  done
+  selftest >/dev/null 2>&1 || die "the helper did not start on this Mac. Nothing else was changed. Run the install line again; if it keeps failing, copy the whole Terminal text into a new issue at https://github.com/Shanmus4/all-vid-save/issues"
+fi
 
 VERSION="$(grep -o '"version": *"[^"]*"' "$BASE/extension/manifest.json" 2>/dev/null | head -1 | sed 's/.*: *"\(.*\)"/\1/')"
 say ""
